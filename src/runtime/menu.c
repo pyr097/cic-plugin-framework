@@ -1,4 +1,5 @@
 #include "runtime/menu.h"
+#include "runtime/lang.h"
 
 #include <string.h>
 
@@ -13,11 +14,11 @@ static void set(char *dst, const char *a, const char *b)
 }
 
 /* " (requiere CFW N)" */
-static void needs_text(char *dst, unsigned v, int english)
+static void needs_text(char *dst, unsigned v, unsigned lang)
 {
     char d[11];
     int n = 0;
-    strcpy(dst, english ? " (requires CFW " : " (requiere CFW ");
+    strcpy(dst, cf_text(lang, CF_T_NEEDS_FW));
     do {
         d[n++] = (char)('0' + v % 10);
         v /= 10;
@@ -95,55 +96,55 @@ void cf_menu_fix(CfMenu *m)
 int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
 {
     int n = 0, i;
-    if (max < 3)
+    if (max < 5)
         return 0;
     if (m->page == CF_PAGE_OPTIONS && m->app >= 0 && m->app < m->ninstalled) {
         int u = cf_menu_update_for(m, m->app);
 #ifdef CF_ROUTES
         if (max < 4) return 0;
-        set(rows[n++], m->english ? "Open " : "Abrir ", m->installed[m->app].p.name);
+        set(rows[n++], cf_text(m->lang, CF_T_OPEN), m->installed[m->app].p.name);
 #endif
         if (u >= 0)
-            set(rows[n++], m->english ? "Update to " : "Actualizar a ", m->usb[u].p.version);
-        set(rows[n++], m->english ? "Remove " : "Borrar ", m->installed[m->app].p.name);
-        set(rows[n++], m->english ? "« Back" : CF_BACK_TEXT, 0);
+            set(rows[n++], cf_text(m->lang, CF_T_UPDATE_TO), m->usb[u].p.version);
+        set(rows[n++], cf_text(m->lang, CF_T_REMOVE), m->installed[m->app].p.name);
+        set(rows[n++], cf_text(m->lang, CF_T_BACK), 0);
         return n;
     }
     if (m->page == CF_PAGE_MANAGE) {
         if (m->busy)
-            set(rows[n++], m->english ? "Working..." : "Operaci\xc3\xb3n en curso...", 0);
+            set(rows[n++], cf_text(m->lang, CF_T_WORKING), 0);
         for (i = 0; i < m->nusb && n < max - 1; ++i)
             if (usb_state(m, i) == CF_USB_NEW)
                 set(rows[n++], CF_MARK_NEW, m->usb[i].p.name);
         for (i = 0; i < m->ninstalled && n < max - 1; ++i)
             set(rows[n++], cf_menu_update_for(m, i) >= 0 ? CF_MARK_UPDATE : 0,
                 m->installed[i].p.name);
-        set(rows[n++], m->english ? "« Back" : CF_BACK_TEXT, 0);
+        set(rows[n++], cf_text(m->lang, CF_T_BACK), 0);
         return n;
     }
     if (m->page == CF_PAGE_RESTART) {
-        set(rows[n++], m->english ? "Restart now" : "Reiniciar ahora", 0);
-        set(rows[n++], m->english ? "« Back" : CF_BACK_TEXT, 0);
+        set(rows[n++], cf_text(m->lang, CF_T_RESTART_NOW), 0);
+        set(rows[n++], cf_text(m->lang, CF_T_BACK), 0);
         return n;
     }
 #ifdef CF_ROUTES
     if (m->target && *m->target) {
         if (strcmp(m->target, "@settings") == 0) {
-            set(rows[n++], m->english ? "Install and manage apps" : "Instalar y gestionar apps", 0);
+            set(rows[n++], cf_text(m->lang, CF_T_MANAGE_ALL), 0);
             if (m->restart)
-                set(rows[n++], m->english ? "Restart CIC (apply changes)" : CF_RESTART_TEXT, 0);
-            set(rows[n++], m->english ? (m->logging ? "Logging: On" : "Logging: Off")
-                                      : (m->logging ? "Registros: activados" : "Registros: desactivados"), 0);
+                set(rows[n++], cf_text(m->lang, CF_T_RESTART_CIC), 0);
+            set(rows[n++], cf_text(m->lang, m->logging ? CF_T_LOG_ON : CF_T_LOG_OFF), 0);
+            set(rows[n++], cf_text(m->lang, CF_T_LANGUAGE), cf_lang_name(m->lang_choice, 0));
         } else {
             for (i = 0; i < m->ninstalled; ++i)
                 if (!strcmp(m->installed[i].p.id, m->target)) {
-                    set(rows[n++], m->english ? "Open " : "Abrir ", m->installed[i].p.name);
+                    set(rows[n++], cf_text(m->lang, CF_T_OPEN), m->installed[i].p.name);
                     return n;
                 }
             if (m->busy)
-                set(rows[n++], m->english ? "Working..." : "Operaci\xc3\xb3n en curso...", 0);
+                set(rows[n++], cf_text(m->lang, CF_T_WORKING), 0);
             else
-                set(rows[n++], m->english ? "Not installed. See Settings > CFW" : "No instalada. Ver Ajustes CFW", 0);
+                set(rows[n++], cf_text(m->lang, CF_T_NOT_INSTALLED), 0);
         }
         return n;
     }
@@ -152,15 +153,15 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         char need[32];
         need[0] = 0;
         if (cf_menu_needs_fw(m, i))
-            needs_text(need, m->installed[i].p.min_framework,m->english);
+            needs_text(need, m->installed[i].p.min_framework, m->lang);
         set(rows[n++], m->installed[i].p.name, need);
     }
 #ifdef CF_ROUTES
-    if (!n) set(rows[n++], m->english ? "See Settings > CFW" : "Ver Ajustes CFW", 0);
+    if (!n) set(rows[n++], cf_text(m->lang, CF_T_SEE_SETTINGS), 0);
 #else
     if (m->restart)
-        set(rows[n++], m->english ? "Restart CIC (apply changes)" : CF_RESTART_TEXT, 0);
-    set(rows[n++], m->english ? "Manage apps" : "Gestionar apps", 0);
+        set(rows[n++], cf_text(m->lang, CF_T_RESTART_CIC), 0);
+    set(rows[n++], cf_text(m->lang, CF_T_MANAGE), 0);
 #endif
     return n;
 }
@@ -184,6 +185,7 @@ CfCmd cf_menu_select(CfMenu *m, int row)
             int i;
             if (!strcmp(m->target, "@settings")) {
                 if (row == (m->restart ? 2 : 1)) c.kind = CF_CMD_LOGGING;
+                if (row == (m->restart ? 3 : 2)) c.kind = CF_CMD_LANGUAGE;
                 if (!row) m->page = CF_PAGE_MANAGE;
                 if (row == 1 && m->restart && !m->busy) m->page = CF_PAGE_RESTART;
                 return c;

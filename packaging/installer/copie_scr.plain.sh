@@ -204,7 +204,7 @@ if [ -f "$PAY/uninstall" ]; then
  done
  if [ -d "$DIR" ]; then
   rm -rf "$DIR/menu"
-  rm -f "$DIR/runtime.so" "$DIR/cfwdiagd" "$DIR/cicfw-app" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/libcicfw-ui.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" "$DIR/routes.ini" && echo "RUNTIME_REMOVED"
+  rm -f "$DIR/runtime.so" "$DIR/cfwdiagd" "$DIR/cicfw-app" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/libcicfw-ui.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" "$DIR/routes.ini" "$DIR/language" && echo "RUNTIME_REMOVED"
   if [ -f "$PAY/uninstall_apps" ]; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
   else

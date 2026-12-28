@@ -41,11 +41,11 @@ class IsolationTests(unittest.TestCase):
                         for i, s in enumerate(sorted((LVGL / 'src').rglob('*.c')))]
             jobs.append([*flags, *strict, *paths, '-c', ROOT / 'src/app/host.c', '-o', t / 'host.o'])
             jobs += [[*flags, '-c', ROOT / s, '-o', t / (Path(s).stem + '.o')] for s in
-                     ('src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c', 'src/lvgl/contract.c')]
+                     ('src/app/manager.c', 'src/app/font16.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c', 'src/lvgl/contract.c')]
             jobs.append([*flags, *strict, '-fPIC', '-shared', ROOT / 'tests/app/fake_gfx.c', '-o', t / 'gfx.so'])
             jobs.append([*flags, *strict, '-fPIC', '-shared', ROOT / 'examples/app-demo/app.c', '-o', app / 'app.so'])
             jobs.append([*flags, *strict, '-DCF_APP_HANG_MS=2500u', '-DCF_APP_RETRY_MS=300u', ROOT / 'tests/app/harness.c',
-                         ROOT / 'src/app/supervisor.c', '-pthread', '-o', t / 'harness'])
+                         ROOT / 'src/app/supervisor.c', ROOT / 'src/runtime/lang.c', '-pthread', '-o', t / 'harness'])
             with ThreadPoolExecutor(4) as pool:
                 for r in pool.map(lambda c: subprocess.run([str(x) for x in c], capture_output=True, text=True), jobs):
                     self.assertEqual(r.returncode, 0, r.stderr)

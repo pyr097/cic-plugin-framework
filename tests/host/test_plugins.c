@@ -3,6 +3,7 @@
 #include "runtime/plugin_ini.h"
 #include "runtime/catalog.h"
 #include "runtime/menu.h"
+#include "runtime/lang.h"
 #include "runtime/cic_hmi.h"
 
 #include <stdio.h>
@@ -124,6 +125,7 @@ static void test_catalog_and_menu(void)
     i = cf_scan_usb(plugins, usb, CF_MAX_ENTRIES);
 
     memset(&m, 0, sizeof m);
+    m.lang = CF_LANG_ES;
     m.installed = inst; m.ninstalled = n; m.usb = usb; m.nusb = i; m.framework_abi = 1;
     {
         int k, seen_update = 0, seen_new = 0, seen_fw = 0, seen_bad = 0;
@@ -143,9 +145,9 @@ static void test_catalog_and_menu(void)
     {
         unsigned char es[]={0,1,0,0,0,4}, en[]={0,1,0,0,0,2};
         CHECK(cic_language(es,6)==4 && cic_language(en,6)==2 && !cic_language(es,3));
-        m.english=1;
+        m.lang=CF_LANG_EN;
         CHECK(cf_menu_rows(&m,rows,CF_ROWS_MAX)==2 && !strcmp(rows[1],"Manage apps"));
-        m.english=0;
+        m.lang=CF_LANG_ES;
     }
     /* Apps: instaladas + Gestionar; pulsar una app la abre */
     n = cf_menu_rows(&m, rows, CF_ROWS_MAX);
@@ -245,6 +247,7 @@ static void test_catalog_and_menu(void)
         strcpy(one[0].p.name, "Futura");
         one[0].p.min_framework = 3;
         memset(&k, 0, sizeof k);
+        k.lang = CF_LANG_ES;
         k.installed = one; k.ninstalled = 1; k.nusb = -1; k.framework_abi = 2;
         n = cf_menu_rows(&k, rows, CF_ROWS_MAX);
         CHECK(n == 2 && strcmp(rows[0], "Futura (requiere CFW 3)") == 0);

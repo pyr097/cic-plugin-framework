@@ -20,6 +20,8 @@ enum {
     CF_APP_DATA,      /* a id, b size, text bytes */
     CF_APP_LOG,       /* a 1 = write to the log file */
     CF_APP_FEATURES,  /* a CICFW_HOST_CAP_*; the first ones are in argv */
+    CF_APP_MGR_ITEM,  /* manager: a 1 installed, 2 on USB, 0 end; c flags; packed text.
+                       * End: c 1 busy, 2 restart pending, 4 logging, bits 8.. language in use, 12.. chosen (lang.h) */
     /* app -> supervisor */
     CF_APP_READY = 32, /* a flags, b data mask */
     CF_APP_BEAT,
@@ -31,7 +33,8 @@ enum {
     CF_APP_PAGE,      /* from here: a checked, b strings present, c = 1 for NULL, packed text */
     CF_APP_SCREEN,
     CF_APP_OPTIONS,
-    CF_APP_POPUP
+    CF_APP_POPUP,
+    CF_APP_MGR_CMD    /* manager only: a CF_CMD_*, text = app id */
 };
 /* Same values as in cicfw/app.h, which HmiMain code cannot include (LVGL); host.c compares them. */
 #define CF_APP_SILENCE_MS 8000u

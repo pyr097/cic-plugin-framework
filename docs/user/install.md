@@ -14,7 +14,7 @@
 
    ```text
    copie_scr.sh        installer (encoded)
-   LEEME.TXT           short instructions
+   README.txt          short instructions
    CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool cfwsplash cfwdiagd cicfw-app
                        libcicfw-gfx.so LVGL-LICENCE.txt slots.sh slot.xml slot.manifest
    plugins/<id>/       apps (optional): new ones are installed and older ones updated

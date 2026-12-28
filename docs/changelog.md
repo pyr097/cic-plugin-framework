@@ -4,6 +4,16 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.0, fork — app manager and languages
+
+- Full-screen app manager in the design of Live Monitor: installed apps, new apps on the USB, settings, and a page per app.
+  Removing and restarting ask for a second press. `cicfw-classic` in the root of the USB keeps the BMW list.
+- CFW is in English, Spanish, German, French and Italian: manager, BMW lists and messages. `Language` in the settings chooses one;
+  Auto follows the CIC, and any other language of the CIC gives English. The choice is one digit in `/mnt/hbdebug/cicfw/language`.
+  Apps still receive the language of the CIC.
+- The shared UI components and the progress screen of the installer use the colours of the manager.
+- The app API, the ABIs and the USB layout do not change.
+
 ## 0.12.0 — isolated apps with diagnosis and BMW pages
 
 - An isolated app can ask every ECU to identify itself at once (`cfw_car_identify_all`), open the connection to the car

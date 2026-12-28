@@ -3,6 +3,7 @@
 #ifndef CF_APP_SUPERVISOR_H
 #define CF_APP_SUPERVISOR_H
 #include "cicfw/module.h"
+#include "app/wire.h"
 
 /* Event sent by the runtime on the HMI thread after cf_app_env.turn(): HMI calls are allowed.
  * id = 1 when the module is the one on the BMW screen. */
@@ -14,6 +15,9 @@ typedef struct CfAppEnv {
     int (*spawn)(const char *id, const char *path, char *const argv[], int in, int out);
     void (*turn)(int slot);                /* any thread: asks for a CF_MOD_EV_TURN */
     int (*logging)(void);                  /* any thread: 1 while apps write to their log files */
+    /* HMI thread. Runs cmd (0 = refresh) and lists the apps; returns the records written. */
+    int (*manage)(unsigned cmd, const char *id, CfAppMsg *out, int max);
+    unsigned (*language)(void);            /* any thread: CF_LANG_* of CFW; NULL = by the CIC */
 } CfAppEnv;
 
 void cf_app_set_env(const CfAppEnv *env);

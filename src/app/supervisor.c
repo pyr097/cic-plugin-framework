@@ -1,6 +1,7 @@
 #include "app/supervisor.h"
 #include "app/wire.h"
 #include "runtime/language.h"
+#include "runtime/lang.h"
 #include "runtime/modules.h"
 
 #include <errno.h>
@@ -72,6 +73,8 @@ typedef struct {
 } State;
 
 static CfAppEnv g_app;
+static CfAppMsg g_list[2 * CF_MAX_ENTRIES + 1]; /* of the one manager */
+static int g_list_n, g_list_at;
 /* A descriptor per slot: data_mask belongs to the app that runs in it. */
 static CicFwDataModuleV1 g_desc[CF_MOD_MAX];
 static struct { char id[CF_ID_MAX], name[CF_NAME_MAX]; int slot, autostart; } g_next;
@@ -114,6 +117,12 @@ static void page_visible(State *s, int on)
     if (s->page_shown == on || (!on && now_ms() - s->page_ms < CF_APP_SETTLE_MS)) return;
     s->page_shown = on;
     push(s, CF_APP_HMI, on ? CF_APP_SHOWN : CF_APP_HIDDEN, 0, 0);
+}
+
+/* The language of the rows CFW writes for the app; the app itself always gets the one of the CIC. */
+static unsigned shown_language(const State *s)
+{
+    return g_app.language ? g_app.language() : cf_lang_for(CF_LANG_AUTO, s->language);
 }
 
 static void say(State *s, const char *format) /* one %s: the name */
@@ -271,6 +280,9 @@ static void received(State *s, CfAppMsg *m)
             s->host->hmi_notice(s->host->ctx, &n);
         }
         break;
+    case CF_APP_MGR_CMD: /* privileged: only the built-in manager */
+        if (!strcmp(s->dir, "@manager") && s->hmi_count < HMI_QUEUE) { s->hmi[s->hmi_count++] = *m; ask = 1; }
+        break;
     case CF_APP_ENTER: case CF_APP_PAGE: case CF_APP_SCREEN: case CF_APP_OPTIONS: case CF_APP_POPUP:
         if ((m->kind == CF_APP_PAGE || m->kind == CF_APP_SCREEN) && !m->c && !s->list.n)
             s->list = s->rows;
@@ -328,6 +340,8 @@ static void transmit(State *s)
         s->head = (s->head + 1) % QUEUE;
         --s->count;
     }
+    if (s->ready && !strcmp(s->dir, "@manager"))
+        while (g_list_at < g_list_n && put(s, &g_list[g_list_at])) ++g_list_at;
     for (i = 0; s->ready && s->data_new && i < 14u; ++i) {
         if (!(s->data_new & (1u << i))) continue;
         m.kind = CF_APP_DATA; m.a = 230u + i; m.b = s->data[i].size; m.c = 0;
@@ -357,7 +371,7 @@ static void ended(State *s, Pipes *p, int failed, const char *why)
             s->retry_at = now + (CF_APP_RETRY_MS << s->failures);
         }
         ++s->failures;
-        say(s, s->language == 4 ? "%s ha fallado: pulsa para abrir" : "%s failed: press to open");
+        say(s, cf_text(shown_language(s), CF_T_APP_FAILED));
     } else
         s->failures = 0;
     if (!s->stop) {
@@ -395,7 +409,7 @@ static void *worker(void *arg)
                 if (start(s, &p)) {
                     pthread_mutex_lock(&s->lock);
                     s->want_full = 0;
-                    say(s, s->language == 4 ? "No se pudo abrir %s" : "Could not open %s");
+                    say(s, cf_text(shown_language(s), CF_T_APP_NOT_OPENED));
                     if (!s->stop) g_app.turn(s->slot);
                     pthread_mutex_unlock(&s->lock);
                     note(s, "app: could not start cicfw-app");
@@ -508,7 +522,7 @@ static int m_rows(void *self, char rows[][CICFW_ROW_MAX], int max)
         n = (int)s->rows.n < max ? (int)s->rows.n : max;
         if (s->rows.form) n = form_rows(s, rows, n);
         else memcpy(rows, s->rows.text, (size_t)n * CICFW_ROW_MAX);
-    } else snprintf(rows[0], CICFW_ROW_MAX, s->language == 4 ? "Abrir %s" : "Open %s", s->name);
+    } else snprintf(rows[0], CICFW_ROW_MAX, cf_text(shown_language(s), CF_T_APP_OPEN), s->name);
     pthread_mutex_unlock(&s->lock);
     return n;
 }
@@ -536,6 +550,13 @@ static void apply(State *s, CfAppMsg *m, int shown)
     const CicFwHostV1 *h = s->host;
     const char *t[8];
     memset(t, 0, sizeof t);
+    if (m->kind == CF_APP_MGR_CMD) {
+        if (g_app.manage) {
+            g_list_n = g_app.manage(m->a, m->text, g_list, (int)(sizeof g_list / sizeof g_list[0]));
+            g_list_at = 0;
+        }
+        return;
+    }
     if (!shown) {
         if ((m->kind == CF_APP_PAGE || m->kind == CF_APP_SCREEN) && !m->c) listed(s);
         return;

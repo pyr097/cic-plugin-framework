@@ -35,7 +35,7 @@ static lv_obj_t *label_(lv_obj_t *parent, const char *text, int y, const lv_font
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, text);
     lv_obj_set_style_text_font(label, font, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(0xe4e9ef), 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(0xeafaff), 0);
     lv_obj_align(label, LV_ALIGN_TOP_MID, 0, y);
     return label;
 }
@@ -55,9 +55,9 @@ int cf_splash_init(CfSplash *s, int w, int h, CfGfxPresent present, void *user)
     s->bar = lv_bar_create(screen);
     lv_obj_set_size(s->bar, w * 3 / 4, h / 16);
     lv_obj_align(s->bar, LV_ALIGN_TOP_MID, 0, h / 2);
-    lv_obj_set_style_bg_color(s->bar, lv_color_hex(0x263542), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s->bar, lv_color_hex(0x0e2233), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s->bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s->bar, lv_color_hex(0x21c6ac), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s->bar, lv_color_hex(0x5fc8f5), LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(s->bar, LV_OPA_COVER, LV_PART_INDICATOR);
     lv_bar_set_range(s->bar, 0, 100);
     s->label_y = h / 2 + h / 12;
@@ -78,7 +78,7 @@ void cf_splash_set(CfSplash *s, const char *line)
     lv_label_set_text(s->label, text[0] ? text : (err ? "ERROR" : ""));
     lv_obj_align(s->label, LV_ALIGN_TOP_MID, 0, s->label_y); /* recentrar: cambia el ancho */
     if (err)
-        lv_obj_set_style_bg_color(s->bar, lv_color_hex(0xd33c3c), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(s->bar, lv_color_hex(0xff2a2a), LV_PART_INDICATOR);
 }
 
 int cf_splash_step(CfSplash *s, unsigned ms)

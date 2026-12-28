@@ -23,10 +23,10 @@ TESTS = {
     "test_gfx_lmgr": ["tests/host/test_gfx_lmgr.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
     "test_gfx_qnx": ["tests/host/test_gfx_qnx.c"],
     "test_gfx_swap": ["tests/host/test_gfx_swap.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
-    "test_routes": ["tests/host/test_routes.c", "src/runtime/menu.c",
+    "test_routes": ["tests/host/test_routes.c", "src/runtime/menu.c", "src/runtime/lang.c",
                     "src/runtime/catalog.c", "src/runtime/plugin_ini.c"],
     "test_plugins": ["tests/host/test_plugins.c", "src/runtime/plugin_ini.c",
-                     "src/runtime/catalog.c", "src/runtime/menu.c", "src/runtime/cic_hmi.c"],
+                     "src/runtime/catalog.c", "src/runtime/menu.c", "src/runtime/lang.c", "src/runtime/cic_hmi.c"],
     "test_modules": ["tests/host/test_modules.c", "src/runtime/modules.c",
                      "examples/native-demo/native_demo.c"],
     "test_moip_diag": ["tests/host/test_moip_diag.c", "src/diag/moip.c"],
@@ -98,6 +98,12 @@ def main() -> int:
     if subprocess.call([*flags,str(ROOT/'tests/host/test_ui.c'),*libraries,'-o',str(ui_test)]) != 0:
         rc=1
     elif subprocess.call([str(ui_test)],env=env) != 0:rc=1
+    manager=OUT/('test_manager.exe' if os.name=='nt' else 'test_manager')
+    lvgl_only=[str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else [str(lib/'libcicfw-lvgl8.so.1'),'-lm']
+    if subprocess.call([*flags,'-I'+str(ROOT/'src'),*[str(ROOT/s) for s in ('tests/host/test_manager.c',
+                        'src/app/manager.c','src/app/font16.c','src/runtime/lang.c')],*lvgl_only,'-o',str(manager)]) != 0:
+        rc=1
+    elif subprocess.call([str(manager)],env=env) != 0:rc=1
     mismatch=OUT/('test_ui_contract.exe' if os.name=='nt' else 'test_ui_contract')
     lvgl=[str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else [str(lib/'libcicfw-lvgl8.so.1'),'-lm']
     if subprocess.call([*flags,str(ROOT/'tests/host/test_ui_contract.c'),str(ROOT/'src/ui/ui.c'),

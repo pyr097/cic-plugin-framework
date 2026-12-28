@@ -12,6 +12,7 @@
 #include "runtime/requests.h"
 #include "runtime/log.h"
 #include "runtime/language.h"
+#include "runtime/lang.h"
 #include "runtime/autoguard.h"
 #include "runtime/camguard.h"
 #include "runtime/focus.h"
@@ -34,6 +35,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 
 #define CF_ROOT   "/mnt/hbdebug/cicfw"
 #define CF_APPS   CF_ROOT "/apps"
+#define CF_LANGUAGE CF_ROOT "/language"
 #define CF_APP_HOST CF_ROOT "/cicfw-app"
 #define CF_PKG    CF_ROOT "/pkg.sh"
 #define CF_STATUS CF_ROOT "/pkg.status"
@@ -48,7 +50,6 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
 static const char *const kNoAuto[] = { "/fs/usb0/cicfw-noautostart", "/fs/usb1/cicfw-noautostart" };
-#define CF_AUTO_BLOCKED_TEXT "Autoarranque desactivado tras fallos: actualiza o reinstala la app"
 static int g_auto_blocked;
 
 static CfEntry g_inst[CF_MAX_ENTRIES];
@@ -289,6 +290,38 @@ static int exists(const char *path)
     return access(path, F_OK) == 0;
 }
 
+/* The language of CFW: chosen in its settings, or the one of the CIC. Any thread: reads two words. */
+static unsigned ui_language(void)
+{
+    return cf_lang_for(g_menu.lang_choice, language);
+}
+
+/* One digit, the CF_LANG_* chosen; without the file, Auto. */
+static void load_language(void)
+{
+    char c = '0';
+    int f = open(CF_LANGUAGE, O_RDONLY);
+    if (f < 0) return;
+    if (read(f, &c, 1) == 1 && c >= '0' && c < '0' + CF_LANGS)
+        g_menu.lang_choice = (unsigned)(c - '0');
+    close(f);
+}
+
+static void set_language(unsigned choice)
+{
+    char c = (char)('0' + choice);
+    int f = open(CF_LANGUAGE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int ok = f >= 0 && write(f, &c, 1) == 1;
+    if (f >= 0 && close(f) != 0) ok = 0;
+    if (!ok) {
+        msg("No se pudo guardar el ajuste", 0);
+        return;
+    }
+    g_menu.lang_choice = choice;
+    g_msg[0] = 0;
+    rlog("settings", cf_lang_name(choice, 1));
+}
+
 static char pending_id[CF_ID_MAX], pending_ver[CF_VERSION_MAX];
 
 static void read_status(void)
@@ -316,11 +349,10 @@ static void read_status(void)
         if (strcmp(b, expected) ||
             (pending_ver[0] ? (i == g_menu.ninstalled || strcmp(g_inst[i].p.version, pending_ver))
                             : i < g_menu.ninstalled)) {
-            msg(language == 4 ? "Error: no se pudo confirmar " : "Could not confirm ", pending_id);
+            msg("Error: no se pudo confirmar ", pending_id);
             rlog("pkg unconfirmed", pending_id);
         } else {
-            msg(pending_ver[0] ? (language == 4 ? "Instalación completada: " : "Installed: ")
-                               : (language == 4 ? "Desinstalación completada: " : "Removed: "), pending_id);
+            msg(pending_ver[0] ? "Instalación completada: " : "Desinstalación completada: ", pending_id);
             rlog("pkg confirmed", b);
         }
     }
@@ -468,37 +500,6 @@ static void scan(void)
     if (pending_id[0]) read_status();
 }
 
-static void english_status(char *label,unsigned cap)
-{
-    static const char *const pairs[][2]={
-        {"Sin USB de aplicaciones","No app USB detected"},
-        {"USB de aplicaciones detectado","App USB detected"},
-        {"reinicio pendiente: ","Restart required: "},
-        {"requiere actualizar la app: ","App update required: "},
-        {"no se pudo cargar: ","Could not load: "},
-        {"ya en marcha: ","Already running: "},
-        {"no se pudo lanzar: ","Could not launch: "},
-        {"Lanzamiento solicitado: ","Launch requested: "},
-        {"requiere actualizar CFW: ","CFW update required: "},
-        {"no se pudo lanzar pkg.sh","Could not start pkg.sh"},
-        {"Operación anterior interrumpida: vuelve a intentarlo","Previous operation interrupted. Try again."},
-        {"Instalación de CFW incompleta: vuelve a insertar el USB","Incomplete CFW installation. Reinsert USB."},
-        {CF_AUTO_BLOCKED_TEXT,"Autostart disabled after failures. Update or reinstall the app."}
-    };
-    unsigned i;
-    for(i=0;i<sizeof pairs/sizeof pairs[0];++i){
-        unsigned n=strlen(pairs[i][0]), len=strlen(pairs[i][1]);
-        if(!strncmp(label,pairs[i][0],n)){
-            unsigned tail=strlen(label+n);
-            if(tail>=cap-len)tail=cap-len-1;
-            memmove(label+len,label+n,tail);
-            memcpy(label,pairs[i][1],len);
-            label[len+tail]=0;
-            break;
-        }
-    }
-}
-
 static unsigned char g_marks[CF_ROWS_MAX]; /* of the page being drawn: valid during render() */
 static unsigned g_marked;
 
@@ -565,13 +566,13 @@ static void render(void)
     direct = g_menu.page == CF_PAGE_MODULE && g_menu.target && *g_menu.target &&
              *g_menu.target != '@' && cf_mod_find(g_menu.target) == g_cur;
 #endif
-    g_menu.english = language != 4;
+    g_menu.lang = ui_language();
     g_marked = 0;
     memset(g_marks, CF_MARK_NONE, sizeof g_marks);
     n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows_for_route(g_cur, g_rows, CF_ROWS_MAX, direct)
                                           : cf_menu_rows(&g_menu, g_rows, CF_ROWS_MAX);
-    if (g_menu.english && g_menu.page == CF_PAGE_MODULE && n && !strcmp(g_rows[n-1],CF_BACK_TEXT))
-        strcpy(g_rows[n-1],"« Back");
+    if (g_menu.page == CF_PAGE_MODULE && n && !strcmp(g_rows[n-1],CF_BACK_TEXT))
+        strcpy(g_rows[n-1],cf_text(g_menu.lang, CF_T_BACK));
     /* Etiqueta vacía salvo mensaje de la última acción. */
     label[0] = 0;
     strncat(label, g_msg, sizeof label - 1);
@@ -579,7 +580,7 @@ static void render(void)
     if (!label[0] && g_menu.target && !strcmp(g_menu.target, "@settings"))
         strcpy(label, g_menu.nusb < 0 ? "Sin USB de aplicaciones" : "USB de aplicaciones detectado");
 #endif
-    if(g_menu.english)english_status(label,sizeof label);
+    cf_lang_status(label, sizeof label, g_menu.lang);
     show_label(label);
     cf_hmi_set_rows(page_list(), g_rows, g_marked ? g_marks : 0, n);
 }
@@ -702,8 +703,10 @@ static void run_cmd(CfCmd c)
             g_msg[0] = 0;
             rlog("settings", "logging enabled");
         } else {
-            msg(g_menu.english ? "Could not save logging setting" : "No se pudo guardar el ajuste de registros", 0);
+            msg("No se pudo guardar el ajuste", 0);
         }
+    } else if (c.kind == CF_CMD_LANGUAGE) {
+        set_language((g_menu.lang_choice + 1u) % CF_LANGS);
     } else if (c.kind == CF_CMD_RESTART) {
         restart_cic();
     } else if (c.kind == CF_CMD_REMOVE) {
@@ -726,6 +729,74 @@ static void run_cmd(CfCmd c)
         }
         pkg("remove", e->p.id, 0, 0);
     }
+}
+
+static void start_poll(void);
+static void scan(void);
+
+static void mgr_add(CfAppMsg *m, unsigned kind, unsigned flags, const CfEntry *e, const char *upd)
+{
+    const char *t[4];
+    t[0] = e->p.id; t[1] = e->p.name; t[2] = e->p.version; t[3] = upd;
+    memset(m, 0, sizeof *m);
+    m->kind = CF_APP_MGR_ITEM; m->a = kind; m->c = flags;
+    cf_app_pack(m, t, 4);
+}
+
+/* Commands of the full-screen manager. Ids, not indexes: the catalog may have changed. */
+static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
+{
+    int i, u, n = 0;
+    CfCmd c;
+    scan();
+    c.kind = CF_CMD_NONE; c.index = 0;
+    if (cmd == CF_CMD_LOGGING || cmd == CF_CMD_RESTART || cmd == CF_CMD_LANGUAGE)
+        c.kind = (int)cmd;
+    else if (cmd == CF_CMD_INSTALL && !g_menu.busy) {
+        for (i = 0; i < g_menu.nusb; ++i)
+            if (!strcmp(g_usb[i].p.id, id) && g_usb[i].err == CF_INI_OK) { c.kind = (int)cmd; c.index = i; }
+    } else if (cmd == CF_CMD_REMOVE && !g_menu.busy) {
+        for (i = 0; i < g_menu.ninstalled; ++i)
+            if (!strcmp(g_inst[i].p.id, id)) { c.kind = (int)cmd; c.index = i; }
+    }
+    if (c.kind != CF_CMD_NONE) {
+        run_cmd(c);
+        scan();
+        if (g_pkg_pid > 0) start_poll();
+    }
+    for (i = 0; i < g_menu.ninstalled && n < max - 1; ++i) {
+        u = cf_menu_update_for(&g_menu, i);
+        mgr_add(&out[n++], 1, cf_menu_needs_fw(&g_menu, i) ? 2u : 0u, &g_inst[i], u >= 0 ? g_usb[u].p.version : 0);
+    }
+    for (u = 0; u < g_menu.nusb && n < max - 1; ++u) {
+        if (g_usb[u].err != CF_INI_OK) continue;
+        for (i = 0; i < g_menu.ninstalled && strcmp(g_inst[i].p.id, g_usb[u].p.id); ++i)
+            ;
+        if (i == g_menu.ninstalled) mgr_add(&out[n++], 2, 0, &g_usb[u], 0);
+    }
+    memset(&out[n], 0, sizeof *out);
+    out[n].kind = CF_APP_MGR_ITEM;
+    out[n].c = (g_menu.busy ? 1u : 0u) | (g_menu.restart ? 2u : 0u) | (g_menu.logging ? 4u : 0u) |
+        ui_language() << 8 | g_menu.lang_choice << 12;
+    return n + 1;
+}
+
+/* A file cicfw-classic on the USB keeps the BMW list manager, as a way back. */
+static void open_manager(void)
+{
+    int s;
+    if (access("/fs/usb0/cicfw-classic", F_OK) == 0 || access("/fs/usb1/cicfw-classic", F_OK) == 0)
+        return;
+    s = cf_mod_open_app("cfw-manager", "@manager", "CFW", 0, cf_app_module);
+    if (s < 0) return; /* the classic list stays */
+    g_cur = s;
+    g_menu.page = CF_PAGE_MODULE;
+    cf_mod_language(s, language);
+    {
+        char r[1][CF_ROW_MAX];
+        cf_mod_rows(s, r, 1); /* select needs the row count */
+    }
+    cf_mod_select(s, 0);
 }
 
 #ifdef CF_ROUTES
@@ -1083,6 +1154,8 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         apps.spawn = cf_log_spawn_app;
         apps.turn = cf_request_turn;
         apps.logging = cf_log_enabled;
+        apps.manage = manage;
+        apps.language = ui_language;
         cf_app_set_env(&apps);
     }
 #ifdef CF_ROUTES
@@ -1093,6 +1166,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         rlog("attach", "old bootstrap: reinstall CFW from USB");
     }
 #endif
+    load_language();
     g_menu.ninstalled = cf_scan_installed(CF_APPS, g_inst, CF_MAX_ENTRIES); /* for autostart() */
     rlog("attach", CF_VERSION_TEXT);
     return CICFW_OK;
@@ -1353,6 +1427,7 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
 #endif
         run_cmd(c);
         scan();
+        if (g_menu.page == CF_PAGE_MANAGE) open_manager();
         if ((c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE) && g_pkg_pid > 0) {
             start_poll();
         }

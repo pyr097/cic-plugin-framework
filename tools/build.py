@@ -35,7 +35,7 @@ PROVIDERS = {
 RUNTIME_SOURCES = ['src/runtime/runtime.c', 'src/runtime/cic_hmi.c', 'src/runtime/menu.c',
                    'src/runtime/catalog.c', 'src/runtime/plugin_ini.c', 'src/runtime/modules.c',
                    'src/runtime/requests.c', 'src/runtime/log.c', 'src/runtime/logquota.c', 'src/runtime/camguard.c', 'src/runtime/autoguard.c', 'src/runtime/focus.c',
-                   'src/runtime/notice.c', 'src/runtime/notice_hmi.c', 'src/app/supervisor.c']
+                   'src/runtime/notice.c', 'src/runtime/notice_hmi.c', 'src/runtime/lang.c', 'src/app/supervisor.c']
 CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
 CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
 
@@ -289,15 +289,17 @@ def stage_usb(pkg, cfwtool):
     script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
     script = script.replace('@VERSION@', ver).replace('@ABI@', framework_abi()).replace('\r\n', '\n').encode('utf-8')
     (usb / 'copie_scr.sh').write_bytes(transform(script))
-    (usb / 'LEEME.TXT').write_bytes((
-        'CFW ' + ver + ': extraer todo en la raiz de un USB FAT32.\r\n'
-        'Insertar con el CIC ya arrancado. Informe: CFWINSTALL.TXT. Reinicia solo si cambia algo.\r\n'
-        'Desinstalar: crear un archivo vacio CFW/uninstall (y CFW/uninstall_apps para borrar apps).\r\n'
-        'Liberar espacio en /mnt/hbdebug: crear un archivo vacio CFW/clean_space (borra restos CicCmd*).\r\n'
-        'Apps: carpeta plugins/. Las nuevas se instalan y las anteriores se actualizan solas. Gestion: Settings > CFW.\r\n'
-        'Solo las apps instaladas tienen entrada BMW (menu=, max. 16).\r\n'
-        'Espera a que termine la operacion y reinicia el CIC para aplicar cambios.\r\n'
-        'Requiere REMOTE_HMI activo (como AAPlugin).\r\n').encode('ascii'))
+    (usb / 'README.txt').write_bytes((
+        f'CFW {version()}: extract everything to the root of a FAT32 USB stick.\r\n'
+        'Insert it once the CIC has started. Report: CFWINSTALL.TXT. It restarts only if something changes.\r\n'
+        'Uninstall: create an empty file CFW/uninstall (and CFW/uninstall_apps to delete the apps too).\r\n'
+        'Free space in /mnt/hbdebug: create an empty file CFW/clean_space (deletes leftover CicCmd* files).\r\n'
+        'Apps: plugins/ folder. New ones are installed and older ones are updated automatically. Manage them in Settings > CFW.\r\n'
+        'Language of CFW: Settings > CFW > Language (Auto follows the CIC).\r\n'
+        'Old BMW list manager: create an empty file cicfw-classic in the root of the USB stick.\r\n'
+        'Only installed apps get a BMW menu entry (menu=, max. 16).\r\n'
+        'Wait for the operation to finish, then restart the CIC to apply the changes.\r\n'
+        'Requires REMOTE_HMI to be active (as AAPlugin does).\r\n').encode('ascii'))
     rel = ROOT / 'out' / f'CFW-{ver}-usb.zip'
     files = sorted(p for p in usb.rglob('*') if p.is_file())
     issues = check_usb(usb)
@@ -317,7 +319,7 @@ def check_usb(usb):
     errs = []
     need = ['copie_scr.sh', 'CFW/cfwtool', 'CFW/CFW.so', 'CFW/CFW.xml', 'CFW/CFW.manifest',
             'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/slots.sh', 'CFW/libcicfw-gfx.so', 'CFW/cfwdiagd', 'CFW/cicfw-app',
-            'LEEME.TXT', 'CFW/LVGL-LICENCE.txt',
+            'README.txt', 'CFW/LVGL-LICENCE.txt',
             'CFW/slot.xml', 'CFW/slot.manifest']
     allowed = set(need) | {'CFW/cfwsplash'}
     for path in usb.rglob('*'):
@@ -359,7 +361,7 @@ def build_app_host(t, sdk, b):
         objects.append(obj)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda x: t.run('ntosh-gcc-3.3.5', [*flags, '-c', x[0], '-o', x[1]]), todo))
-    for name in ('src/app/host.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c'):
+    for name in ('src/app/host.c', 'src/app/manager.c', 'src/app/font16.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c'):
         obj = out / (Path(name).stem + '.o')
         t.run('ntosh-gcc-3.3.5', [*flags, '-c', ROOT / name, '-o', obj])
         objects.append(obj)

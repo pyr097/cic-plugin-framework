@@ -745,6 +745,17 @@ static void key(const CfAppMsg *m)
     if (action && app.action) app.action(action);
 }
 
+void cf_manager_item(CfAppMsg *m);
+
+int cf_manager_send(unsigned cmd, const char *id)
+{
+    CfAppMsg m;
+    memset(&m, 0, sizeof m);
+    m.kind = CF_APP_MGR_CMD; m.a = cmd;
+    snprintf(m.text, sizeof m.text, "%s", id);
+    return post(&m);
+}
+
 static int handle(CfAppMsg *m)
 {
     switch (m->kind) {
@@ -761,6 +772,7 @@ static int handle(CfAppMsg *m)
         if (app.data) app.data(m->a, (const uint8_t *)m->text, m->b < sizeof m->text ? m->b : (unsigned)sizeof m->text);
         break;
     case CF_APP_FEATURES: features = m->a; break;
+    case CF_APP_MGR_ITEM: cf_manager_item(m); break;
     case CF_APP_LOG:
         pthread_mutex_lock(&log_lock);
         log_to(m->a != 0);
@@ -794,6 +806,9 @@ static int receive(CfAppMsg *m, unsigned ms)
     *m = rx;
     return 1;
 }
+
+const CfwApp *cf_manager_query(void);
+void cf_manager_item(CfAppMsg *m);
 
 static int load(void)
 {
@@ -835,7 +850,8 @@ int main(int argc, char **argv)
     /* Neither pipe may reach the guard. */
     fcntl(CF_APP_FD_IN, F_SETFD, FD_CLOEXEC);
     fcntl(CF_APP_FD_OUT, F_SETFD, FD_CLOEXEC);
-    code = load();
+    if (!strcmp(app_dir, "@manager")) { app = *cf_manager_query(); code = 0; }
+    else code = load();
     if (code) return code;
     if (app.start && app.start()) { cfw_log("cfw: start failed"); return 7; }
     signal_up(CF_APP_READY, (app.flags & 0xffu) | (app.open ? CF_APP_HAS_SCREEN : 0u), app.data_mask);

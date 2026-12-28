@@ -24,6 +24,7 @@
 #define CF_PAGE_RESTART 4 /* confirmar reinicio del CIC */
 
 #define CF_CMD_LOGGING 6
+#define CF_CMD_LANGUAGE 7 /* next language */
 #define CF_CMD_NONE    0 /* solo volver a pintar */
 #define CF_CMD_OPEN    1 /* index = instalado */
 #define CF_CMD_INSTALL 2 /* index = entrada USB (instalar o actualizar) */
@@ -48,7 +49,8 @@ typedef struct CfMenu {
     int nusb;                  /* -1: sin USB con /plugins */
     unsigned framework_abi;
     int busy;                  /* operación pkg en curso */
-    int english;
+    unsigned lang;             /* CF_LANG_* in use (lang.h); 0 = English */
+    unsigned lang_choice;      /* the one chosen: CF_LANG_AUTO follows the CIC */
     int logging;
     int restart;               /* native nuevo/actualizado desde el arranque */
 } CfMenu;

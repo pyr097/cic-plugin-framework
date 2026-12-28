@@ -20,7 +20,7 @@ static lv_obj_t *label_(lv_obj_t *parent, const char *text, int y, const lv_font
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, text);
     lv_obj_set_style_text_font(label, font, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(0xe4e9ef), 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(0xeafaff), 0);
     lv_obj_align(label, LV_ALIGN_TOP_MID, 0, y);
     return label;
 }
@@ -49,7 +49,7 @@ int cf_gfx_demo_init(CfGfxDemo *d, int w, int h, CfGfxPresent p, void *u)
     d->display = lv_disp_drv_register(&d->driver);
     if (!d->display) { cf_gfx_demo_finish(d); return -1; }
     screen = lv_disp_get_scr_act(d->display);
-    lv_obj_set_style_bg_color(screen, lv_color_hex(0x101820), 0);
+    lv_obj_set_style_bg_color(screen, lv_color_hex(0x071119), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     label_(screen, "CIC FRAMEWORK", h / 8, &lv_font_montserrat_28);
     label_(screen, "LVGL 8.3.11 / SH4", h / 8 + 44, &lv_font_montserrat_14);
@@ -64,9 +64,9 @@ int cf_gfx_demo_init(CfGfxDemo *d, int w, int h, CfGfxPresent p, void *u)
     d->bar = lv_bar_create(screen);
     lv_obj_set_size(d->bar, w * 3 / 4, h / 16);
     lv_obj_align(d->bar, LV_ALIGN_TOP_MID, 0, h * 3 / 5);
-    lv_obj_set_style_bg_color(d->bar, lv_color_hex(0x263542), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(d->bar, lv_color_hex(0x0e2233), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(d->bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(d->bar, lv_color_hex(0x21c6ac), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(d->bar, lv_color_hex(0x5fc8f5), LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(d->bar, LV_OPA_COVER, LV_PART_INDICATOR);
     d->label = label_(screen, "RENDER 0", h * 3 / 5 + h / 12, &lv_font_montserrat_14);
     label_(screen, "Autonomous demo - timed return to HMI", h * 7 / 8, &lv_font_montserrat_14);

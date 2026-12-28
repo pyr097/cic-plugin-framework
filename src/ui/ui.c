@@ -15,15 +15,35 @@ typedef struct Gauge {
     int minimum, maximum;
 } Gauge;
 
+/* The palette shared by CFW, its manager and Live Monitor. */
+#define BG 0x071119
+#define PANEL 0x0e2233
+#define EDGE 0x1d4a66
+#define SELECT 0x14384f
+#define FOCUS 0x7fd4ff
+#define CAPTION 0x5fc8f5
+#define TEXT 0xeafaff
+#define MUTED 0x8fb4c8
+#define NEEDLE 0xff5a3c
+
 static lv_color_t color(unsigned value) { return lv_color_hex(value); }
 static void panel(lv_obj_t *obj)
 {
-    lv_obj_set_style_bg_color(obj, color(0x182430), 0);
+    lv_obj_set_style_bg_color(obj, color(PANEL), 0);
     lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
-    lv_obj_set_style_text_color(obj, color(0xf4f7fb), 0);
-    lv_obj_set_style_border_width(obj, 0, 0);
-    lv_obj_set_style_radius(obj, 8, 0);
+    lv_obj_set_style_text_color(obj, color(TEXT), 0);
+    lv_obj_set_style_border_width(obj, 1, 0);
+    lv_obj_set_style_border_color(obj, color(EDGE), 0);
+    lv_obj_set_style_radius(obj, 4, 0);
     lv_obj_set_style_pad_all(obj, 12, 0);
+}
+/* An area without a box of its own: the background of the screen. */
+static void plain(lv_obj_t *obj)
+{
+    lv_obj_set_style_bg_color(obj, color(BG), 0);
+    lv_obj_set_style_border_width(obj, 0, 0);
+    lv_obj_set_style_radius(obj, 0, 0);
+    lv_obj_set_style_pad_gap(obj, 4, 0);
 }
 static lv_obj_t *label(lv_obj_t *parent, const char *text)
 {
@@ -33,9 +53,9 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text)
 }
 static void focus(lv_obj_t *obj, int active)
 {
-    lv_obj_set_style_border_color(obj, color(0x53c7ff), 0);
-    lv_obj_set_style_border_width(obj, active ? 3 : 0, 0);
-    lv_obj_set_style_bg_color(obj, color(active ? 0x245d81 : 0x182430), 0);
+    lv_obj_set_style_border_color(obj, color(active ? FOCUS : EDGE), 0);
+    lv_obj_set_style_border_width(obj, active ? 3 : 1, 0);
+    lv_obj_set_style_bg_color(obj, color(active ? SELECT : PANEL), 0);
     if(active) lv_obj_add_state(obj, LV_STATE_FOCUSED);
     else lv_obj_clear_state(obj, LV_STATE_FOCUSED);
 }
@@ -60,7 +80,7 @@ CicFwUi *cicfw_ui_create(int width, int height, const char *title)
     ui->width = width;
     ui->previous_screen = lv_scr_act();
     ui->screen = lv_obj_create(NULL);
-    panel(ui->screen);
+    panel(ui->screen); plain(ui->screen);
     lv_obj_set_size(ui->screen, width, height);
     lv_obj_set_style_pad_all(ui->screen, 0, 0);
     lv_obj_clear_flag(ui->screen, LV_OBJ_FLAG_SCROLLABLE);
@@ -69,14 +89,15 @@ CicFwUi *cicfw_ui_create(int width, int height, const char *title)
     lv_obj_set_width(heading, width - 36);
     lv_label_set_long_mode(heading, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(heading, &lv_font_montserrat_28, 0);
-    ui->tabs = lv_obj_create(ui->screen); panel(ui->tabs);
+    lv_obj_set_style_text_color(heading, color(CAPTION), 0);
+    ui->tabs = lv_obj_create(ui->screen); panel(ui->tabs); plain(ui->tabs);
     lv_obj_set_pos(ui->tabs, 12, 46); lv_obj_set_size(ui->tabs, width - 24, 52);
     lv_obj_set_style_pad_all(ui->tabs, 2, 0);
     lv_obj_set_flex_flow(ui->tabs, LV_FLEX_FLOW_ROW);
-    ui->menu = lv_obj_create(ui->screen); panel(ui->menu);
+    ui->menu = lv_obj_create(ui->screen); panel(ui->menu); plain(ui->menu);
     lv_obj_set_pos(ui->menu, 12, 106); lv_obj_set_size(ui->menu, width * 28 / 100, 328);
     lv_obj_set_flex_flow(ui->menu, LV_FLEX_FLOW_COLUMN);
-    ui->content = lv_obj_create(ui->screen); panel(ui->content);
+    ui->content = lv_obj_create(ui->screen); panel(ui->content); plain(ui->content);
     lv_obj_set_pos(ui->content, width * 28 / 100 + 24, 106);
     lv_obj_set_size(ui->content, width - (width * 28 / 100 + 36), 328);
     lv_obj_set_style_pad_all(ui->content, 4, 0);
@@ -167,14 +188,14 @@ lv_obj_t *cicfw_ui_gauge(CicFwUi *ui, const char *title, int minimum, int maximu
     g = (Gauge *)calloc(1, sizeof(*g)); if(!g) return NULL;
     obj = tile(ui, title, 300);
     g->minimum = minimum; g->maximum = maximum;
-    g->meter = lv_meter_create(obj); panel(g->meter);
+    g->meter = lv_meter_create(obj); panel(g->meter); lv_obj_set_style_border_width(g->meter, 0, 0);
     lv_obj_set_size(g->meter, 190, 190); lv_obj_align(g->meter, LV_ALIGN_TOP_MID, 0, 30);
     scale = lv_meter_add_scale(g->meter);
-    lv_meter_set_scale_ticks(g->meter, scale, 11, 2, 8, color(0xa6b6c8));
+    lv_meter_set_scale_ticks(g->meter, scale, 11, 2, 8, color(MUTED));
     /* LVGL 8 maps angles/ticks with signed 32-bit products. Keep its display
      * range small; logical values and labels retain the caller's full range. */
     lv_meter_set_scale_range(g->meter, scale, 0, 1000, 240, 150);
-    g->needle = lv_meter_add_needle_line(g->meter, scale, 4, color(0x53c7ff), -8);
+    g->needle = lv_meter_add_needle_line(g->meter, scale, 4, color(NEEDLE), -8);
     g->label = label(obj, "Unavailable"); lv_obj_align(g->label, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_user_data(obj, g);
     lv_obj_add_event_cb(obj, gauge_deleted, LV_EVENT_DELETE, g);
@@ -201,9 +222,9 @@ int cicfw_ui_confirm(CicFwUi *ui, const char *title, const char *message)
     lv_obj_t *box, *text;
     if(!ui) return -1;
     if(ui->modal) lv_obj_del(ui->modal);
-    ui->modal = lv_obj_create(ui->screen); panel(ui->modal);
+    ui->modal = lv_obj_create(ui->screen); panel(ui->modal); plain(ui->modal);
     lv_obj_set_size(ui->modal, ui->width, 480);
-    lv_obj_set_style_bg_color(ui->modal, color(0x050c14), 0);
+    lv_obj_set_style_bg_color(ui->modal, color(BG), 0);
     lv_obj_set_style_bg_opa(ui->modal, LV_OPA_80, 0);
     lv_obj_clear_flag(ui->modal, LV_OBJ_FLAG_SCROLLABLE);
     box = lv_obj_create(ui->modal); panel(box);

@@ -1,20 +1,79 @@
 # CIC Plugin Framework (CFW)
 
-Run your own apps on the BMW **CIC HIGH** head unit (QNX 6.3, SH4).
+**Run your own apps on the original BMW CIC HIGH screen.** Install them from a USB stick, open them from the BMW menus and
+drive them with the iDrive controller. No phone, no laptop, no server.
 
-CFW adds **Settings > CFW** to the CIC. From there you install apps from a USB stick onto the HDD, and each app gets its own
-entry in the BMW menu it chooses (Multimedia, Vehicle information, Navigation, ...). Apps can draw native BMW screens, use
-their own graphics, start with the car and read the car's control units. Nothing needs a phone, a PC or a server while driving.
+CFW adds **Settings > CFW** to the CIC (QNX 6.3, SH4). Each app gets its own entry in the BMW menu it chooses, such as Vehicle
+information or Multimedia. Apps can draw native BMW screens, use their own graphics, start with the car and read the car's
+control units.
 
-<p align="center">
-  <img src="docs/images/native-player.png" width="70%" alt="Native BMW HMI page built with CFW">
-</p>
-<p align="center">
-  <img src="docs/images/n57-drive.png" width="49%" alt="Live Monitor: drive page">
-  <img src="docs/images/n57-engine.png" width="49%" alt="Live Monitor: engine page">
-</p>
+![App manager, installed apps](docs/images/manager-installed.png)
 
-*Top: a native BMW page built with CFW. Bottom: [Live Monitor](https://github.com/josemalm32/cic-live-monitor), an app on CFW.*
+## What's new:
+
+This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
+0.12.0. Compared with the original:
+
+**Look**
+
+- New full-screen app manager in the design of the
+  [Live Monitor](https://github.com/josemalm32/cic-live-monitor) fork: the same colours, rows, buttons and tabs.
+- Versions are lined up on the right, and an available update is highlighted.
+- The ready-made components for apps with their own graphics, and the progress screen of the USB installer, use the same colours.
+
+**Functions**
+
+- The manager has **Installed**, **USB** and **Settings** tabs, and a page for each app with Update and Remove, or Install.
+- Removing an app and restarting the CIC ask for a second press.
+- **German, French and Italian** as well as English and Spanish, in the manager and in the BMW lists of CFW.
+- New **Language** setting. On Auto, CFW follows the CIC, and uses English when the CIC is in any other language.
+
+**Removed**
+
+- The manager has no Open button: apps open from their own BMW menu entry. The BMW list, still available, has one.
+
+The app API, the USB layout and the version number are those of the original, so apps made for CFW 0.12.0 need no changes.
+This fork has been tested on a PC only, not yet in a car.
+
+## Highlights
+
+- **One stick installs everything**: CFW and the apps on it, without a PC in the car.
+- **Up to sixteen app entries** in the BMW menus, in the section each app asks for.
+- **Isolated apps** run in a process of their own: a crash ends the app, not the BMW interface.
+- **Shared diagnosis**: one connection to the control units serves every app at the same time.
+- **Little in flash**: under 16 KiB. Everything else lives on the HDD and is updated without touching flash.
+- **A free compiler** is enough to write an app, with an SDK that includes a template and tools.
+- English, Spanish, German, French and Italian, following the CIC language or set by hand.
+
+## App manager
+
+Open **Settings > CFW > Install and manage apps**.
+
+| Installed apps | One app |
+| --- | --- |
+| ![Installed apps with their versions](docs/images/manager-installed.png) | ![Update or remove an app](docs/images/manager-detail.png) |
+| **New apps on the USB stick** | **Settings** |
+| ![New apps on the USB stick](docs/images/manager-usb.png) | ![Logging, language and restart](docs/images/manager-settings.png) |
+
+The top right shows if CFW is working or if a restart is pending. *Pictures rendered on a PC from the code of the manager, with
+sample apps.*
+
+**BMW list instead of the full screen:** put an empty file named `cicfw-classic` in the root of the USB stick, and keep the stick
+in. Use it too if the full screen does not open.
+
+## Languages
+
+| Italian | German |
+| --- | --- |
+| ![Installed apps in Italian](docs/images/manager-italian.png) | ![Settings in German](docs/images/manager-german.png) |
+
+Each press on **Settings > Language** in the manager changes to the next one: Auto, English, Spanish, German, French, Italian. The
+same row is in the BMW list of **Settings > CFW**. The choice is remembered.
+
+- It changes the texts of CFW only. Each app has its own language: Live Monitor, for example, has the same setting.
+- In the full-screen manager accented letters are written without the accent, because its fonts do not include them. The BMW
+  lists do show them.
+- The entries of apps and CFW in the BMW menus, and the texts of the USB installer (Spanish and English), do not change.
 
 ## Apps for CFW
 
@@ -28,7 +87,7 @@ their own graphics, start with the car and read the car's control units. Nothing
 Each release has ZIPs that carry CFW and one or more apps, so one stick installs everything. The apps can run at the same time: CFW
 shares one diagnosis connection between them.
 
-## Install
+## Installation
 
 1. Code `REMOTE_HMI=aktiv` in the HMI (without it the CIC shows no plugin menus).
 2. Extract `CFW-<version>-usb.zip` at the root of a FAT32 stick.
@@ -36,7 +95,19 @@ shares one diagnosis connection between them.
 4. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
    Add, update or remove apps later in **Settings > CFW > Install and manage apps**.
 
+5. Updating from the original CFW 0.12.0 works the same way. Keep the USB stick of the version you have now: inserting it puts
+   that version back.
+
 Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-cfw.md)
+
+## iDrive controls
+
+| Action | Control |
+| --- | --- |
+| Move through a list or the buttons | Turn, or move up or down |
+| Change tab | Move left or right |
+| Open an app, press a button, change a setting | Press |
+| Go up a level or leave | Back |
 
 ## How it works
 
@@ -46,8 +117,9 @@ Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-c
 |---|---|---|
 | Bootstrap `CFW.so` | flash, under 16 KiB | connects HmiMain to CFW; one binary serves Settings and every app entry |
 | App entries `R00`..`R15` | a 0.5 KiB manifest in flash, XML on the HDD | one BMW menu entry per app |
-| Runtime `runtime.so` | HDD | menus, app catalog, installer, native modules, BMW adapter, logs |
+| Runtime `runtime.so` | HDD | menus and their languages, app catalog, installer, native modules, BMW adapter, logs |
 | Diagnosis service `cfwdiagd` | HDD, own process | one connection to the control units, shared by all the apps |
+| App manager | part of `cicfw-app` on the HDD, own process | the full-screen manager; `runtime.so` does the installing and removing |
 | Isolated apps | `app.so` on the HDD, own process | BMW lists and pages, notices, graphics (LVGL), diagnosis; built with a free GCC |
 | Native apps | `.so` on the HDD, loaded in HmiMain | BMW lists and pages, events, car data |
 | Exec apps | own process on the HDD | own graphics (LVGL), services, diagnosis |
@@ -140,8 +212,8 @@ The build checks the SH4 ELF files, the XML descriptors and the flash budget, an
 ```text
 include/cicfw/       public C headers: app.h, module.h, runtime.h, gfx.h, ui.h, lvgl.h, diag.h, diagc.h
 src/bootstrap/       flash bootstrap and loader
-src/runtime/         runtime: menus, catalog, modules, BMW adapter, logs
-src/app/             host process and supervisor of isolated apps
+src/runtime/         runtime: menus, languages, catalog, modules, BMW adapter, logs
+src/app/             host process and supervisor of isolated apps, full-screen app manager
 src/gfx/             graphics provider, LVGL renderer, installer splash
 src/diag/            shared diagnosis service, its client, MOIP transport and the moipq tool
 src/tools/           cfwtool (installer helper)
@@ -159,4 +231,11 @@ All documentation: [docs/README.md](docs/README.md) · [Changelog](docs/changelo
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, modify and share for noncommercial purposes. For commercial use
 (sales, paid installations, bundling with a paid product or service) contact [josemalm32](https://github.com/josemalm32).
-Attribution and third-party terms: [NOTICE.md](NOTICE.md).
+Attribution and third-party terms: [NOTICE.md](NOTICE.md). This fork is distributed under the same license.
+
+## Credits
+
+- Original project: [cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework) by
+  [josemalm32](https://github.com/josemalm32).
+- The look follows the fork of [cic-live-monitor](https://github.com/josemalm32/cic-live-monitor), also by josemalm32.
+- Graphics use [LVGL](https://lvgl.io) and its Montserrat font.
