@@ -17,7 +17,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 **Look**
 
 - New full-screen app manager in the design of the
-  [Live Monitor](https://github.com/josemalm32/cic-live-monitor) fork: the same colours, rows, buttons and tabs.
+  [Live Monitor](https://github.com/pyr097/cic-live-monitor) fork: the same colours, rows, buttons and tabs.
 - Versions are lined up on the right, and an available update is highlighted.
 - The ready-made components for apps with their own graphics, and the progress screen of the USB installer, use the same colours.
 
@@ -79,9 +79,7 @@ same row is in the BMW list of **Settings > CFW**. The choice is remembered.
 
 | App | What it does |
 |---|---|
-| [BMW Diagnostics](https://github.com/josemalm32/cic-bmw-diagnostics) | read and clear fault codes of every control unit, from the CIC |
-| [Live Monitor](https://github.com/josemalm32/cic-live-monitor) | live engine data as BMW lists or full screen: boost, temperatures, DPF, charts |
-| [BMW Alerts](https://github.com/josemalm32/cic-bmw-alerts) | notices in the BMW message line: hot coolant or oil, engine warm, DPF regeneration, fixed values |
+| [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data as BMW lists or full screen: boost, temperatures, DPF, charts |
 | [xDrive](https://github.com/josemalm32/cic-xdrive) | switch xDrive off and on, watch the transfer case and clear DSC faults |
 
 Each release has ZIPs that carry CFW and one or more apps, so one stick installs everything. The apps can run at the same time: CFW
