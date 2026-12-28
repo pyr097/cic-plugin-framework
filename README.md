@@ -79,11 +79,11 @@ same row is in the BMW list of **Settings > CFW**. The choice is remembered.
 
 | App | What it does |
 |---|---|
-| [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data as BMW lists or full screen: boost, temperatures, DPF, charts |
+| [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data and fault codes, full screen: boost, power, temperatures, DPF, charts |
 | [xDrive](https://github.com/pyr097/cic-xdrive) | switch xDrive off and on, watch the transfer case and clear DSC faults |
 
-Each release has ZIPs that carry CFW and one or more apps, so one stick installs everything. The apps can run at the same time: CFW
-shares one diagnosis connection between them.
+CFW and each app have a ZIP of their own. Extract them to the root of the same USB stick and it installs everything. The apps can run
+at the same time: CFW shares one diagnosis connection between them.
 
 ## Installation
 
