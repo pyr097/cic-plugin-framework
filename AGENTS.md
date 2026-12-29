@@ -28,3 +28,10 @@
   creating a new project outside the checkout and testing the documented commands.
 - Do not bypass a project's pin by editing its lock: use its exact SDK or perform an
   explicit, verifiable update. Never overwrite a generated project.
+
+## This fork
+
+- Versions are those of josemalm32/cic-plugin-framework, followed by `Release #` of the fork.
+- From the next release, `CFW-Uninstaller-<version>.zip` behaves as the original one again: it removes the apps, their
+  data and logs too (`CFW/uninstall_apps` in the zip). Change `uninstaller()` in `tools/build.py`, its README text,
+  `docs/user/install.md`, `README.md` and the changelog together.

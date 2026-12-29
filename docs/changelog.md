@@ -4,7 +4,7 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
-## 0.12.4, fork — merged with the original
+## 0.12.4 Release 1 — merged with the original
 
 - The original CFW 0.12.1 to 0.12.4 are merged in, with the app manager, the languages and the settings of this fork.
 - `CFW-Uninstaller-<version>.zip` keeps the apps, their data and logs, as the uninstaller of this fork always did.
