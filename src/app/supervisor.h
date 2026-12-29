@@ -8,6 +8,7 @@
 /* Event sent by the runtime on the HMI thread after cf_app_env.turn(): HMI calls are allowed.
  * id = 1 when the module is the one on the BMW screen. */
 #define CF_MOD_EV_TURN 0x100u
+#define CF_MOD_EV_OPENED 0x102u /* the user opened its entry */
 
 typedef struct CfAppEnv {
     const char *host_path;                 /* the cicfw-app executable */
@@ -24,6 +25,14 @@ void cf_app_set_env(const CfAppEnv *env);
 
 /* Descriptor for the module in that slot, to be passed to init at once. dir and name are copied.
  * HMI thread, under the runtime lock. */
+/* HMI thread. State of the app in that slot: */
+#define CF_APP_RUNNING 1u
+#define CF_APP_CRASHED 2u /* it has failed at least once since it was loaded */
+unsigned cf_app_state(int slot);
+
+/* HMI thread. 1: the apps loaded from now on are started by CFW, not by the user. */
+void cf_app_at_boot(int on);
+
 const CicFwModuleV1 *cf_app_module(int slot, const char *id, const char *name, int autostart);
 
 #endif

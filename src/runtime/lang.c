@@ -69,6 +69,7 @@ void cf_lang_status(char *label, unsigned cap, unsigned lang)
          "Nessuna USB con app"},
         {"App USB detected", "USB de aplicaciones detectado", "USB mit Apps erkannt", "Cl\xc3\xa9 USB d'apps d\xc3\xa9tect\xc3\xa9" "e",
          "USB con app rilevata"},
+        {"App disabled: ", "app desactivada: ", "App deaktiviert: ", "App d\xc3\xa9sactiv\xc3\xa9" "e : ", "App disattivata: "},
         {"Restart required: ", "reinicio pendiente: ", "Neustart n\xc3\xb6tig: ", "Red\xc3\xa9marrage requis : ", "Riavvio necessario: "},
         {"App update required: ", "requiere actualizar la app: ", "App-Update n\xc3\xb6tig: ", "Mise \xc3\xa0 jour de l'app requise : ",
          "Aggiornare l'app: "},

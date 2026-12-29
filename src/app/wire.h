@@ -42,6 +42,8 @@ enum {
 #define CF_APP_LIST 1u /* HMI ids */
 #define CF_APP_SHOWN 2u
 #define CF_APP_HIDDEN 3u
+#define CF_APP_BOOT 4u
+#define CF_APP_OPENED 5u
 /* READY flags: those of CfwApp plus this one. */
 #define CF_APP_HAS_SCREEN 0x100u
 

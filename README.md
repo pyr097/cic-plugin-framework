@@ -27,13 +27,17 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - Removing an app and restarting the CIC ask for a second press.
 - **German, French and Italian** as well as English and Spanish, in the manager and in the BMW lists of CFW.
 - New **Language** setting. On Auto, CFW follows the CIC, and uses English when the CIC is in any other language.
+- **Start with the CIC** can be switched on or off for each app.
+- An app can be **disabled** without removing it.
+- **Copy logs to USB** from the manager.
+- **Information** page: version, free space, apps installed and running, and apps closed by an error.
 
 **Removed**
 
 - The manager has no Open button: apps open from their own BMW menu entry. The BMW list, still available, has one.
 
-The app API, the USB layout and the version number are those of the original, so apps made for CFW 0.12.0 need no changes.
-This fork has been tested on a PC only, not yet in a car.
+The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
+made for CFW 0.12.0 need no changes. This fork has been tested on a PC only, not yet in a car.
 
 ## Highlights
 
@@ -51,12 +55,20 @@ Open **Settings > CFW > Install and manage apps**.
 
 | Installed apps | One app |
 | --- | --- |
-| ![Installed apps with their versions](docs/images/manager-installed.png) | ![Update or remove an app](docs/images/manager-detail.png) |
+| ![Installed apps with their versions](docs/images/manager-installed.png) | ![One app: update, remove, enable and start with the CIC](docs/images/manager-detail.png) |
 | **New apps on the USB stick** | **Settings** |
-| ![New apps on the USB stick](docs/images/manager-usb.png) | ![Logging, language and restart](docs/images/manager-settings.png) |
+| ![New apps on the USB stick](docs/images/manager-usb.png) | ![Logging, language, logs, information and restart](docs/images/manager-settings.png) |
 
 The top right shows if CFW is working or if a restart is pending. *Pictures rendered on a PC from the code of the manager, with
 sample apps.*
+
+On the page of an app:
+
+- **App: Enabled / Disabled.** A disabled app stays installed but does not open or start.
+- **Start with the CIC: on / off.** The app starts in the background when the car does. Live Monitor uses it for its pop-ups.
+
+In **Settings**, **Copy logs to USB** puts the logs in `CFW_LOGS` on the stick, and **Information** shows the version, the free
+space and which apps closed because of an error.
 
 **BMW list instead of the full screen:** put an empty file named `cicfw-classic` in the root of the USB stick, and keep the stick
 in. Use it too if the full screen does not open.
@@ -93,7 +105,7 @@ at the same time: CFW shares one diagnosis connection between them.
 4. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
    Add, update or remove apps later in **Settings > CFW > Install and manage apps**.
 
-5. Updating from the original CFW 0.12.0 works the same way. Keep the USB stick of the version you have now: inserting it puts
+5. Updating from CFW 0.12.0, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
    that version back.
 
 Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-cfw.md)

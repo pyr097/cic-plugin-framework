@@ -22,6 +22,7 @@
 #include <dlfcn.h>
 #include <sys/sysmgr.h>
 
+#include <sys/stat.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -36,6 +37,8 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_ROOT   "/mnt/hbdebug/cicfw"
 #define CF_APPS   CF_ROOT "/apps"
 #define CF_LANGUAGE CF_ROOT "/language"
+#define CF_AUTO_DIR CF_ROOT "/auto" /* one file per app whose autostart the user set: 0 or 1 */
+#define CF_OFF_DIR  CF_ROOT "/off"  /* one empty file per disabled app */
 #define CF_APP_HOST CF_ROOT "/cicfw-app"
 #define CF_PKG    CF_ROOT "/pkg.sh"
 #define CF_STATUS CF_ROOT "/pkg.status"
@@ -323,6 +326,8 @@ static void set_language(unsigned choice)
 }
 
 static char pending_id[CF_ID_MAX], pending_ver[CF_VERSION_MAX];
+static int g_logs_wait;    /* pkg.sh is copying the logs */
+static unsigned g_logs;    /* 1 = copied, 2 = failed; 0 = nothing to tell */
 
 static void read_status(void)
 {
@@ -334,6 +339,12 @@ static void read_status(void)
     if (f >= 0) close(f);
     b[n > 0 ? n : 0] = 0;
     b[strcspn(b, "\r\n")] = 0;
+    if (g_logs_wait) {
+        g_logs_wait = 0;
+        g_logs = strcmp(b, "ok logs") ? 2u : 1u;
+        rlog("logs", b);
+        return;
+    }
     if (!strncmp(b, "error ", 6)) {
         msg("Error: ", b + 6);
         if (pending_id[0]) rlog("pkg", b);
@@ -375,6 +386,51 @@ static int native_changed(void)
     return 0;
 }
 
+/* ---- What the user set for one app (full-screen manager) ---- */
+
+static void app_file(char *path, unsigned cap, const char *dir, const char *id)
+{
+    path[0] = 0;
+    strncat(path, dir, cap - 1);
+    strncat(path, "/", cap - 1 - strlen(path));
+    strncat(path, id, cap - 1 - strlen(path));
+}
+
+static int app_disabled(const char *id)
+{
+    char path[CF_PATH_MAX];
+    app_file(path, sizeof path, CF_OFF_DIR, id);
+    return exists(path);
+}
+
+/* plugin.ini unless the user chose otherwise; never for a disabled or an exec app. */
+static int app_autostarts(const CfEntry *e)
+{
+    char path[CF_PATH_MAX], c = 0;
+    int f;
+    if (e->p.type == CF_TYPE_EXEC || app_disabled(e->p.id)) return 0;
+    app_file(path, sizeof path, CF_AUTO_DIR, e->p.id);
+    f = open(path, O_RDONLY);
+    if (f < 0) return e->p.autostart;
+    if (read(f, &c, 1) != 1) c = 0;
+    close(f);
+    return c == '1';
+}
+
+static int app_setting(const char *dir, const char *id, const char *value)
+{
+    char path[CF_PATH_MAX];
+    int f, ok;
+    app_file(path, sizeof path, dir, id);
+    if (!value) return unlink(path) == 0 || errno == ENOENT ? 0 : -1;
+    mkdir(dir, 0755);
+    f = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (f < 0) return -1;
+    ok = !*value || write(f, value, 1) == 1;
+    if (close(f) != 0) ok = 0;
+    return ok ? 0 : -1;
+}
+
 /* ---- Autoarranque de módulos native (plugin.ini autostart=1) ---- */
 
 static void autostart_stable(void) /* thread of autoguard.c */
@@ -398,8 +454,18 @@ static void sync_data(void)
 static int open_module(const CfEntry *e)
 {
     if (e->p.type == CF_TYPE_APP)
-        return cf_mod_open_app(e->p.id, e->dir, e->p.name, e->p.autostart, cf_app_module);
+        return cf_mod_open_app(e->p.id, e->dir, e->p.name, app_autostarts(e), cf_app_module);
     return cf_mod_open(e->p.id, e->dir, e->p.entry);
+}
+
+/* In the background: the app must not ask for the screen. */
+static int open_at_boot(const CfEntry *e)
+{
+    int s;
+    cf_app_at_boot(1);
+    s = open_module(e);
+    cf_app_at_boot(0);
+    return s;
 }
 
 /* Isolated apps run in their own process, with their own limit of restarts: neither do they
@@ -408,7 +474,7 @@ static void autostart(void)
 {
     unsigned i, native = 0, want = 0;
     for (i = 0; i < (unsigned)g_menu.ninstalled; ++i)
-        if (g_inst[i].p.type != CF_TYPE_EXEC && g_inst[i].p.autostart) {
+        if (app_autostarts(&g_inst[i])) {
             ++want;
             if (g_inst[i].p.type != CF_TYPE_APP) ++native;
         }
@@ -429,10 +495,10 @@ static void autostart(void)
     }
     for (i = 0; i < (unsigned)g_menu.ninstalled; ++i) {
         const CfEntry *e = &g_inst[i];
-        if (e->p.type != CF_TYPE_EXEC && e->p.autostart &&
+        if (app_autostarts(e) &&
             !(g_auto_blocked && e->p.type != CF_TYPE_APP) &&
             e->p.min_framework <= CF_FRAMEWORK_ABI) {
-            int s = open_module(e);
+            int s = open_at_boot(e);
             if (s >= 0) cf_mod_language(s, language);
             rlog(s >= 0 ? "autostart ok" : "autostart error", e->p.id);
         }
@@ -497,7 +563,7 @@ static void scan(void)
     }
     g_menu.restart = native_changed() || exists("/tmp/cfw_menu_restart");
     cf_menu_fix(&g_menu);
-    if (pending_id[0]) read_status();
+    if (pending_id[0] || g_logs_wait) read_status();
 }
 
 static unsigned char g_marks[CF_ROWS_MAX]; /* of the page being drawn: valid during render() */
@@ -611,6 +677,7 @@ static void open_native(const CfEntry *e)
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
         cf_mod_language(s, language);
+        if (e->p.type == CF_TYPE_APP) cf_mod_event(s, CF_MOD_EV_OPENED, 0, 0);
         g_msg[0] = 0;
         if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
         rlog("native", e->p.id);
@@ -627,6 +694,10 @@ static void open_app(const CfEntry *e)
         "exec /bin/sh -c \"$1\" </dev/null >> \"$3\" 2>&1; fi; "
         "exec /bin/sh -c \"$1\" </dev/null >/dev/null 2>&1";
     int pid, i;
+    if (app_disabled(e->p.id)) {
+        msg("app desactivada: ", e->p.name);
+        return;
+    }
     if (e->p.type != CF_TYPE_EXEC) {
         open_native(e);
         return;
@@ -688,6 +759,70 @@ static void pkg(const char *op, const char *a, const char *b, const char *c)
     }
 }
 
+/* Ends what is running of an installed app. */
+static void stop_app(const CfEntry *e)
+{
+    int s = running_slot(e->p.id), m;
+    if (s >= 0) {
+        kill(g_run[s].pid, SIGTERM);
+        g_run[s].pid = 0;
+    }
+    m = cf_mod_find(e->p.id);
+    if (m < 0) return;
+    if (g_full == m) {
+        g_full = -1;
+        g_native_page = g_entering = g_popup = 0;
+    }
+    if (g_cur == m)
+        g_cur = -1;
+    cf_mod_shutdown(e->p.id);
+    cf_hmi_post(sync_data, 0);
+}
+
+static void copy_logs(void)
+{
+    char root[CF_PATH_MAX], *slash;
+    int pid;
+    g_logs = 2;
+    strcpy(root, g_usb_root[0] ? g_usb_root : "/fs/usb0");
+    slash = strrchr(root, '/');
+    if (g_usb_root[0] && slash) *slash = 0; /* the root of the drive, not its /plugins */
+    else if (!exists(root)) strcpy(root, "/fs/usb1");
+    if (!exists(root) || (unlink(CF_STATUS) != 0 && errno != ENOENT)) return;
+    rlog("logs", root);
+    pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, "logs", root, (char *)0);
+    if (pid <= 0) return;
+    g_pkg_pid = pid;
+    g_logs = 0;
+    g_logs_wait = 1;
+}
+
+/* Autostart and enabled, from the manager. */
+static void toggle(unsigned cmd, const CfEntry *e)
+{
+    int rc;
+    g_msg[0] = 0;
+    if (cmd == CF_CMD_ENABLE) {
+        if (app_disabled(e->p.id)) rc = app_setting(CF_OFF_DIR, e->p.id, 0);
+        else {
+            rc = app_setting(CF_OFF_DIR, e->p.id, "");
+            if (!rc) stop_app(e);
+        }
+    } else {
+        int on = !app_autostarts(e);
+        if (e->p.type == CF_TYPE_EXEC || app_disabled(e->p.id)) return;
+        rc = app_setting(CF_AUTO_DIR, e->p.id, on ? "1" : "0");
+        /* An isolated app can start at once, in the background; a native one with the next start. */
+        if (!rc && on && e->p.type == CF_TYPE_APP && cf_mod_find(e->p.id) < 0 &&
+            e->p.min_framework <= CF_FRAMEWORK_ABI) {
+            int s = open_at_boot(e);
+            if (s >= 0) cf_mod_language(s, language);
+        }
+    }
+    if (rc) msg("No se pudo guardar el ajuste", 0);
+    else rlog(cmd == CF_CMD_ENABLE ? "settings enabled" : "settings autostart", e->p.id);
+}
+
 static void run_cmd(CfCmd c)
 {
     if (c.kind == CF_CMD_OPEN) {
@@ -709,30 +844,39 @@ static void run_cmd(CfCmd c)
         set_language((g_menu.lang_choice + 1u) % CF_LANGS);
     } else if (c.kind == CF_CMD_RESTART) {
         restart_cic();
+    } else if (c.kind == CF_CMD_LOGS) {
+        copy_logs();
+    } else if (c.kind == CF_CMD_AUTOSTART || c.kind == CF_CMD_ENABLE) {
+        toggle((unsigned)c.kind, &g_inst[c.index]);
     } else if (c.kind == CF_CMD_REMOVE) {
         const CfEntry *e = &g_inst[c.index];
-        int s = running_slot(e->p.id);
-        if (s >= 0) {
-            kill(g_run[s].pid, SIGTERM);
-            g_run[s].pid = 0;
-        }
-        int m = cf_mod_find(e->p.id);
-        if (m >= 0) {
-            if (g_full == m) {
-                g_full = -1;
-                g_native_page = g_entering = g_popup = 0;
-            }
-            if (g_cur == m)
-                g_cur = -1;
-            cf_mod_shutdown(e->p.id);
-            cf_hmi_post(sync_data, 0);
-        }
+        stop_app(e);
         pkg("remove", e->p.id, 0, 0);
     }
 }
 
 static void start_poll(void);
 static void scan(void);
+
+/* 2 needs a newer CFW, 4 disabled, 8 starts with the CIC, 16 can do so, 32 running, 64 has failed. */
+static unsigned app_flags_of(int i)
+{
+    const CfEntry *e = &g_inst[i];
+    unsigned f = cf_menu_needs_fw(&g_menu, i) ? 2u : 0u;
+    int m = cf_mod_find(e->p.id);
+    if (app_disabled(e->p.id)) f |= 4u;
+    if (app_autostarts(e)) f |= 8u;
+    if (e->p.type != CF_TYPE_EXEC) f |= 16u;
+    if (running_slot(e->p.id) >= 0) f |= 32u;
+    if (m >= 0) {
+        if (e->p.type == CF_TYPE_APP) {
+            unsigned st = cf_app_state(m);
+            f |= (st & CF_APP_RUNNING ? 32u : 0u) | (st & CF_APP_CRASHED ? 64u : 0u);
+        } else
+            f |= 32u;
+    }
+    return f;
+}
 
 static void mgr_add(CfAppMsg *m, unsigned kind, unsigned flags, const CfEntry *e, const char *upd)
 {
@@ -750,12 +894,14 @@ static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
     CfCmd c;
     scan();
     c.kind = CF_CMD_NONE; c.index = 0;
-    if (cmd == CF_CMD_LOGGING || cmd == CF_CMD_RESTART || cmd == CF_CMD_LANGUAGE)
+    if (cmd != 0) g_logs = 0;
+    if (cmd == CF_CMD_LOGGING || cmd == CF_CMD_RESTART || cmd == CF_CMD_LANGUAGE ||
+        (cmd == CF_CMD_LOGS && !g_menu.busy))
         c.kind = (int)cmd;
     else if (cmd == CF_CMD_INSTALL && !g_menu.busy) {
         for (i = 0; i < g_menu.nusb; ++i)
             if (!strcmp(g_usb[i].p.id, id) && g_usb[i].err == CF_INI_OK) { c.kind = (int)cmd; c.index = i; }
-    } else if (cmd == CF_CMD_REMOVE && !g_menu.busy) {
+    } else if ((cmd == CF_CMD_REMOVE || cmd == CF_CMD_AUTOSTART || cmd == CF_CMD_ENABLE) && !g_menu.busy) {
         for (i = 0; i < g_menu.ninstalled; ++i)
             if (!strcmp(g_inst[i].p.id, id)) { c.kind = (int)cmd; c.index = i; }
     }
@@ -766,7 +912,7 @@ static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
     }
     for (i = 0; i < g_menu.ninstalled && n < max - 1; ++i) {
         u = cf_menu_update_for(&g_menu, i);
-        mgr_add(&out[n++], 1, cf_menu_needs_fw(&g_menu, i) ? 2u : 0u, &g_inst[i], u >= 0 ? g_usb[u].p.version : 0);
+        mgr_add(&out[n++], 1, app_flags_of(i), &g_inst[i], u >= 0 ? g_usb[u].p.version : 0);
     }
     for (u = 0; u < g_menu.nusb && n < max - 1; ++u) {
         if (g_usb[u].err != CF_INI_OK) continue;
@@ -777,6 +923,7 @@ static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
     memset(&out[n], 0, sizeof *out);
     out[n].kind = CF_APP_MGR_ITEM;
     out[n].c = (g_menu.busy ? 1u : 0u) | (g_menu.restart ? 2u : 0u) | (g_menu.logging ? 4u : 0u) |
+        (g_logs == 1 ? 8u : g_logs == 2 ? 16u : 0u) |
         ui_language() << 8 | g_menu.lang_choice << 12;
     return n + 1;
 }
@@ -1243,7 +1390,7 @@ static CicFwStatus rt_open(void *context)
         g_menu.page = CF_PAGE_APPS;
         g_cur = -1;
     }
-    if (!pending_id[0]) read_status();
+    if (!pending_id[0] && !g_logs_wait) read_status();
     if (g_auto_blocked && !g_msg[0])
         msg(CF_AUTO_BLOCKED_TEXT, 0);
 #ifdef CF_ROUTES

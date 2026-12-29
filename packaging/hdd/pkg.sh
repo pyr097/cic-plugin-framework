@@ -116,7 +116,35 @@ remove)
     rm -f "$apps/$id/active" || fail remove
     rm -f "$root/autostart.fail"
     rm -rf "$apps/$id" || fail remove
+    rm -f "$root/auto/$id" "$root/off/$id"   # what the user set for it
     result="ok remove $id"
+    ;;
+logs)
+    # Copies the log files to <usb>/CFW_LOGS. Nothing on the CIC changes.
+    id=-
+    [ -n "$2" ] && [ -d "$2" ] || fail no-usb
+    out=$2/CFW_LOGS
+    [ -d "$out" ] || mkdir "$out" || fail mkdir
+    found=0
+    for f in "$root"/*.log "$root"/*.log.1 "$root"/pkg.err; do
+        [ -f "$f" ] || continue
+        cp "$f" "$out/" || fail copy
+        found=1
+    done
+    for d in "$root"/logs/*; do
+        [ -d "$d" ] || continue
+        n=${d##*/}
+        [ -d "$out/$n" ] || mkdir "$out/$n" || fail mkdir
+        for f in "$d"/*; do
+            [ -f "$f" ] || continue
+            cp "$f" "$out/$n/" || fail copy
+            found=1
+        done
+    done
+    [ "$found" = 1 ] || fail nothing
+    persist || fail sync
+    echo "ok logs" > "$status.tmp" && mv -f "$status.tmp" "$status" || fail status
+    exit 0
     ;;
 *)
     id=-

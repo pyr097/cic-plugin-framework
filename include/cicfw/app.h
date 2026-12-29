@@ -34,6 +34,10 @@ extern "C" {
 /* CFW 0.12: the BMW page or screen of the app came to the front, or something else covers it (menu, camera). */
 #define CFW_HMI_SHOWN  2u
 #define CFW_HMI_HIDDEN 3u
+/* Added by this fork. BOOT: the app was started by CFW (autostart or after a failure), not by its menu entry:
+ * do not ask for the screen. OPENED: the user has opened the entry of an app that was already running. */
+#define CFW_HMI_BOOT   4u
+#define CFW_HMI_OPENED 5u
 
 typedef struct CfwApp {
     uint32_t abi, struct_size;

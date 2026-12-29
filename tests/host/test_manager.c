@@ -101,7 +101,7 @@ int main(int argc, char **argv)
     const CfwApp *a = cf_manager_query();
     lv_disp_t *display;
     int size;
-    unsigned lang;
+    unsigned lang, i;
     if (argc > 1) folder = argv[1];
     lv_init();
     lv_disp_draw_buf_init(&buffer, drawn, 0, 1280 * 16);
@@ -144,13 +144,42 @@ int main(int argc, char **argv)
             list(0, lang);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 2 && !strcmp(sent_id, "trip"));
-            press(a, CICFW_KEY_RIGHT);
+            /* the page of an app: enable, autostart and status */
+            press(a, CICFW_KEY_LEFT);
+            item(1, 16 | 8 | 32, "e90-n57-monitor", "Live Monitor", "0.9.1", 0);
+            item(1, 16 | 64, "diag", "BMW Diagnostics", "1.0.0", 0);
+            item(1, 4 | 16, "xdrive", "xDrive", "1.0.0", 0);
+            { CfAppMsg m; memset(&m, 0, sizeof m); m.c = lang << 8 | lang << 12; cf_manager_item(&m); }
+            shot("flags", lang);
+            press(a, CICFW_KEY_PUSH);
+            for (i = 0; i < 10; ++i) press(a, CICFW_KEY_CW);
+            shot("app", lang);
+            press(a, CICFW_KEY_PUSH);
+            assert(sent == 9);
+            press(a, CICFW_KEY_CCW);
+            press(a, CICFW_KEY_PUSH);
+            assert(sent == 10);
+            press(a, CICFW_KEY_BACK);
+            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_CW);
+            press(a, CICFW_KEY_PUSH);
+            shot("disabled", lang);
+            press(a, CICFW_KEY_BACK);
+            press(a, CICFW_KEY_RIGHT); press(a, CICFW_KEY_RIGHT);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 6);
             press(a, CICFW_KEY_CW);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 7);
-            list(2 | 4, lang);
+            press(a, CICFW_KEY_CW);
+            press(a, CICFW_KEY_PUSH);
+            assert(sent == 8);
+            list(8, lang);
+            shot("copied", lang);
+            press(a, CICFW_KEY_CW);
+            press(a, CICFW_KEY_PUSH);
+            shot("info", lang);
+            press(a, CICFW_KEY_BACK);
+            list(2 | 4 | 16, lang);
             shot("settings", lang);
             press(a, CICFW_KEY_CW);
             sent = 0;
@@ -164,7 +193,6 @@ int main(int argc, char **argv)
         {
             CfAppMsg m;
             char name[16];
-            unsigned i;
             for (i = 0; i < 14; ++i) { snprintf(name, sizeof name, "App %u", i + 1); item(1, 0, name, name, "1.0", 0); }
             memset(&m, 0, sizeof m); m.c = 1u << 8; cf_manager_item(&m);
             for (i = 0; i < 20; ++i) press(a, CICFW_KEY_CW);

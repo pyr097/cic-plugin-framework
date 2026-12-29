@@ -15,6 +15,12 @@ The host is linked with the QNX compiler and carries its own LVGL. HmiMain never
 [`app.h`](../../include/cicfw/app.h) V1; the messages between supervisor and host are private
 ([`wire.h`](../../src/app/wire.h)) and both files are always installed together.
 
+## Start and events
+
+The user can turn **Start with the CIC** on or off for an app, whatever `autostart` in `plugin.ini` says, and can disable it.
+An app started by CFW, at boot or after a failure, receives `CFW_HMI_BOOT` and must not ask for the screen. When the user opens
+the entry of an app that already runs, it receives `CFW_HMI_OPENED`.
+
 ## Messages
 
 Two pipes carry fixed 512-byte records, small enough to be written whole. Writes from HmiMain never block: when the pipe

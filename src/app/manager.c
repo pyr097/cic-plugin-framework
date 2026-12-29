@@ -5,6 +5,7 @@
 #include "runtime/lang.h"
 #include <stdio.h>
 #include <string.h>
+#include <sys/statvfs.h>
 
 int cf_manager_send(unsigned cmd, const char *id);
 
@@ -22,16 +23,26 @@ LV_FONT_DECLARE(cf_font_16)
 #define DANGER 0xff6a5c
 #define DANGER_BG 0x2a1416
 
+#define VERSION "0.12.0"
+#ifndef CF_MANAGER_DISK
+#define CF_MANAGER_DISK "/mnt/hbdebug"
+#endif
 /* Commands of the runtime (CF_CMD_* in runtime/menu.h). */
-enum { REFRESH = 0, INSTALL = 2, REMOVE = 3, RESTART = 4, LOGGING = 6, LANGUAGE = 7 };
-enum { BUSY = 1, PENDING = 2, LOGS = 4 }; /* bits of the state */
+enum { REFRESH = 0, INSTALL = 2, REMOVE = 3, RESTART = 4, LOGGING = 6, LANGUAGE = 7, COPY_LOGS = 8, AUTOSTART = 9, ENABLE = 10 };
+enum { BUSY = 1, PENDING = 2, LOGS = 4, COPIED = 8, NOT_COPIED = 16 }; /* bits of the state */
+enum { NEEDS_FW = 2, DISABLED = 4, AUTO_ON = 8, AUTO_CAN = 16, RUNNING = 32, CRASHED = 64 }; /* of an app */
+enum { BACK_BUTTON, MAIN_BUTTON, REMOVE_BUTTON, ENABLE_ROW, AUTO_ROW };
+enum { S_LOGGING, S_LANGUAGE, S_LOGS, S_INFO, S_RESTART, S_ROWS };
 enum { INSTALLED, USB, SETTINGS, TABS };
 
 /* The fonts only have ASCII: no accents here. */
 enum {
     T_TAB_INSTALLED, T_TAB_USB, T_TAB_SETTINGS, T_INSTALLED, T_USB, T_SETTINGS, T_WORKING, T_PENDING, T_READY,
     T_BACK, T_INSTALL, T_UPDATE, T_CURRENT, T_REMOVE, T_AGAIN, T_VERSION, T_ON_USB, T_NEEDS_FW,
-    T_NONE_USB, T_NONE, T_LOGGING, T_ON, T_OFF, T_LANGUAGE, T_RESTART, T_RESTART_APPLY, T_RESTART_AGAIN, TEXTS
+    T_NONE_USB, T_NONE, T_LOGGING, T_ON, T_OFF, T_LANGUAGE, T_RESTART, T_RESTART_APPLY, T_RESTART_AGAIN,
+    T_COPY_LOGS, T_COPIED, T_NOT_COPIED, T_INFO, T_START_WITH, T_APP_STATE, T_ENABLED, T_DISABLED, T_YES, T_NO,
+    T_STATUS, T_IS_RUNNING, T_NOT_RUNNING, T_HAS_CRASHED, T_FREE, T_APPS_COUNT, T_APPS_RUNNING, T_APPS_CRASHED, T_NOBODY,
+    TEXTS
 };
 static const char *const texts[TEXTS][CF_LANGS - 1] = {
     {"INSTALLED", "INSTALADAS", "INSTALLIERT", "INSTALLEES", "INSTALLATE"},
@@ -65,7 +76,31 @@ static const char *const texts[TEXTS][CF_LANGS - 1] = {
     {"Restart CIC to apply changes", "Reiniciar CIC para aplicar los cambios", "CIC neu starten, um Aenderungen anzuwenden",
      "Redemarrer le CIC pour appliquer", "Riavvia CIC per applicare le modifiche"},
     {"Press again to restart the CIC", "Pulsa otra vez para reiniciar el CIC", "Nochmal druecken: CIC startet neu",
-     "Appuyer encore pour redemarrer le CIC", "Premi ancora per riavviare il CIC"}
+     "Appuyer encore pour redemarrer le CIC", "Premi ancora per riavviare il CIC"},
+    {"Copy logs to USB", "Copiar registros al USB", "Protokolle auf USB kopieren", "Copier les journaux sur USB",
+     "Copia registri su USB"},
+    {"Logs copied to USB", "Registros copiados al USB", "Protokolle auf USB kopiert", "Journaux copies sur USB",
+     "Registri copiati su USB"},
+    {"Could not copy the logs", "No se copiaron los registros", "Kopieren fehlgeschlagen", "Copie impossible",
+     "Copia non riuscita"},
+    {"Information", "Informacion", "Information", "Informations", "Informazioni"},
+    {"Start with the CIC", "Arrancar con el CIC", "Mit dem CIC starten", "Demarrer avec le CIC", "Avvia con il CIC"},
+    {"App", "App", "App", "App", "App"},
+    {"Enabled", "Activada", "Aktiv", "Activee", "Attiva"},
+    {"Disabled", "Desactivada", "Deaktiviert", "Desactivee", "Disattivata"},
+    {"on", "si", "an", "oui", "si"},
+    {"off", "no", "aus", "non", "no"},
+    {"Status", "Estado", "Status", "Etat", "Stato"},
+    {"Running", "En marcha", "Laeuft", "En marche", "In esecuzione"},
+    {"Not running", "Parada", "Gestoppt", "Arretee", "Ferma"},
+    {"Closed after an error", "Cerrada por un error", "Nach Fehler beendet", "Fermee apres une erreur",
+     "Chiusa per un errore"},
+    {"Free space on the CIC", "Espacio libre en el CIC", "Freier Speicher im CIC", "Espace libre sur le CIC",
+     "Spazio libero sul CIC"},
+    {"Apps installed", "Apps instaladas", "Installierte Apps", "Apps installees", "App installate"},
+    {"Apps running", "Apps en marcha", "Laufende Apps", "Apps en marche", "App in esecuzione"},
+    {"Closed by an error", "Cerradas por un error", "Durch Fehler beendet", "Fermees sur erreur", "Chiuse per errore"},
+    {"none", "ninguna", "keine", "aucune", "nessuna"}
 };
 
 #define MAX_ITEMS 48
@@ -73,7 +108,7 @@ typedef struct { unsigned kind, flags; char id[64], name[64], ver[32], upd[32]; 
 typedef struct { const char *left; char right[80]; unsigned color; } Row;
 static Item items[MAX_ITEMS], staged[MAX_ITEMS];
 static unsigned count, staged_n, state;
-static int W, H, tab, focus, detail = -1, armed, listed, map[MAX_ITEMS];
+static int W, H, tab, focus, detail = -1, info, armed, listed, map[MAX_ITEMS];
 static uint32_t since;
 
 static const char *t(unsigned id)
@@ -123,13 +158,15 @@ static int rows(Row *r)
     int n = 0;
     unsigned i;
     if (tab == SETTINGS) {
-        memset(r, 0, 3 * sizeof *r);
-        r[0].left = t(T_LOGGING);
-        snprintf(r[0].right, sizeof r[0].right, "%s", t(state & LOGS ? T_ON : T_OFF));
-        r[1].left = t(T_LANGUAGE);
-        snprintf(r[1].right, sizeof r[1].right, "%s", cf_lang_name(state >> 12 & 15u, 1));
-        r[2].left = t(armed ? T_RESTART_AGAIN : state & PENDING ? T_RESTART_APPLY : T_RESTART);
-        return 3;
+        memset(r, 0, S_ROWS * sizeof *r);
+        r[S_LOGGING].left = t(T_LOGGING);
+        snprintf(r[S_LOGGING].right, sizeof r[0].right, "%s", t(state & LOGS ? T_ON : T_OFF));
+        r[S_LANGUAGE].left = t(T_LANGUAGE);
+        snprintf(r[S_LANGUAGE].right, sizeof r[0].right, "%s", cf_lang_name(state >> 12 & 15u, 1));
+        r[S_LOGS].left = t(T_COPY_LOGS);
+        r[S_INFO].left = t(T_INFO);
+        r[S_RESTART].left = t(armed ? T_RESTART_AGAIN : state & PENDING ? T_RESTART_APPLY : T_RESTART);
+        return S_ROWS;
     }
     for (i = 0; i < count; ++i) {
         const Item *p = &items[i];
@@ -137,14 +174,29 @@ static int rows(Row *r)
         map[n] = (int)i;
         r[n].left = p->name;
         r[n].color = p->upd[0] ? CAPTION : MUTED;
-        if (p->upd[0]) snprintf(r[n].right, sizeof r[n].right, "%s  >  %s", p->ver, p->upd);
+        if (p->flags & DISABLED) snprintf(r[n].right, sizeof r[n].right, "%s  -  %s", t(T_DISABLED), p->ver);
+        else if (p->upd[0]) snprintf(r[n].right, sizeof r[n].right, "%s  >  %s", p->ver, p->upd);
         else snprintf(r[n].right, sizeof r[n].right, "%s", p->ver);
         ++n;
     }
     return n;
 }
 
-static int buttons(void) { return items[detail].kind == 2 ? 2 : 3; }
+/* What can be chosen on the page of an app, in order. */
+static int choices(int *what)
+{
+    const Item *p = &items[detail];
+    int n = 0;
+    what[n++] = BACK_BUTTON;
+    what[n++] = MAIN_BUTTON;
+    if (p->kind == 2) return n;
+    what[n++] = REMOVE_BUTTON;
+    what[n++] = ENABLE_ROW;
+    if ((p->flags & AUTO_CAN) && !(p->flags & DISABLED)) what[n++] = AUTO_ROW;
+    return n;
+}
+
+static int buttons(void) { int what[5]; return choices(what); }
 
 static void info_line(int y, const char *name, const char *value, unsigned color)
 {
@@ -154,22 +206,69 @@ static void info_line(int y, const char *name, const char *value, unsigned color
     bar(s, 24, y + 40, W - 48, 1, PANEL);
 }
 
+/* A setting of the app: name left, value right. */
+static void choice_row(int y, const char *name, const char *value, int on)
+{
+    lv_obj_t *o = card(24, y, W - 48, 38, on, PANEL);
+    int wide = (W - 48) * 3 / 5;
+    label(o, name, 18, 7, wide, &lv_font_montserrat_20, TEXT, LV_TEXT_ALIGN_LEFT);
+    label(o, value, 22 + wide, 7, W - 48 - wide - 42, &lv_font_montserrat_20, CAPTION, LV_TEXT_ALIGN_RIGHT);
+}
+
 static void draw_detail(void)
 {
     const Item *p = &items[detail];
-    int i, n = buttons(), w = (W - 48 - 16) / 3, y = 112;
+    int what[5], i, n = choices(what), w = (W - 48 - 16) / 3, y = 100, buttons_n = p->kind == 2 ? 2 : 3;
     const char *b[3];
     b[0] = t(T_BACK);
     b[1] = t(p->kind == 2 ? T_INSTALL : p->upd[0] ? T_UPDATE : T_CURRENT);
     b[2] = t(armed ? T_AGAIN : T_REMOVE);
-    for (i = 0; i < n; ++i) {
+    for (i = 0; i < buttons_n; ++i) {
         int off = i == 1 && p->kind == 1 && !p->upd[0];
         label(card(24 + i * (w + 8), 50, w, 42, focus == i, i == 2 ? DANGER_BG : PANEL), b[i], 8, 9, w - 18,
               &lv_font_montserrat_20, i == 2 ? DANGER : off ? MUTED : TEXT, LV_TEXT_ALIGN_CENTER);
     }
+    for (i = buttons_n; i < n; ++i, y += 42) {
+        if (what[i] == ENABLE_ROW) choice_row(y, t(T_APP_STATE), t(p->flags & DISABLED ? T_DISABLED : T_ENABLED), focus == i);
+        else choice_row(y, t(T_START_WITH), t(p->flags & AUTO_ON ? T_YES : T_NO), focus == i);
+    }
+    y += p->kind == 2 ? 12 : 0;
     info_line(y, t(T_VERSION), p->ver, TEXT);
     if (p->upd[0]) info_line(y += 42, t(T_ON_USB), p->upd, CAPTION);
-    if (p->flags & 2u) info_line(y += 42, t(T_NEEDS_FW), "", TEXT);
+    if (p->kind == 1)
+        info_line(y += 42, t(T_STATUS), t(p->flags & CRASHED ? T_HAS_CRASHED : p->flags & RUNNING ? T_IS_RUNNING : T_NOT_RUNNING),
+                  p->flags & CRASHED ? DANGER : TEXT);
+    if (p->flags & NEEDS_FW) info_line(y += 42, t(T_NEEDS_FW), "", TEXT);
+}
+
+static void draw_info(void)
+{
+    char value[200], number[32];
+    struct statvfs disk;
+    unsigned i, installed = 0, running = 0;
+    int y = 100, w = (W - 48 - 16) / 3;
+    size_t n = 0;
+    label(card(24, 50, w, 42, 1, PANEL), t(T_BACK), 8, 9, w - 18, &lv_font_montserrat_20, TEXT, LV_TEXT_ALIGN_CENTER);
+    info_line(y, "CIC Plugin Framework", VERSION, TEXT);
+    if (!statvfs(CF_MANAGER_DISK, &disk))
+        snprintf(number, sizeof number, "%lu MB",
+                 (unsigned long)((double)disk.f_bavail * (double)disk.f_frsize / 1048576.0));
+    else snprintf(number, sizeof number, "--");
+    info_line(y += 42, t(T_FREE), number, TEXT);
+    value[0] = 0;
+    for (i = 0; i < count; ++i) {
+        const Item *p = &items[i];
+        if (p->kind != 1) continue;
+        ++installed;
+        if (p->flags & RUNNING) ++running;
+        if ((p->flags & CRASHED) && n < sizeof value - 2)
+            n += (size_t)snprintf(value + n, sizeof value - n, "%s%s", n ? ", " : "", p->name);
+    }
+    snprintf(number, sizeof number, "%u", installed);
+    info_line(y += 42, t(T_APPS_COUNT), number, TEXT);
+    snprintf(number, sizeof number, "%u", running);
+    info_line(y += 42, t(T_APPS_RUNNING), number, TEXT);
+    info_line(y += 42, t(T_APPS_CRASHED), value[0] ? value : t(T_NOBODY), value[0] ? DANGER : TEXT);
 }
 
 static void draw_list(void)
@@ -182,7 +281,7 @@ static void draw_list(void)
         lv_obj_t *o = card(24, 50 + (i - first) * 42, w, 38, i == focus, PANEL);
         int wide = r[i].right[0] ? w * 3 / 5 : w - 36;
         label(o, r[i].left, 18, 7, wide, &lv_font_montserrat_20,
-              tab == SETTINGS && i == 2 && armed ? DANGER : TEXT, LV_TEXT_ALIGN_LEFT);
+              tab == SETTINGS && i == S_RESTART && armed ? DANGER : TEXT, LV_TEXT_ALIGN_LEFT);
         label(o, r[i].right, 22 + wide, 7, w - wide - 42, &lv_font_montserrat_20,
               r[i].color ? r[i].color : MUTED, LV_TEXT_ALIGN_RIGHT);
     }
@@ -202,10 +301,13 @@ static void draw(void)
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
     lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
     if (!listed) return; /* the list comes at once, with the language */
-    label(s, detail >= 0 ? items[detail].name : t(T_INSTALLED + (unsigned)tab), 24, 10, W / 2, &lv_font_montserrat_20, CAPTION, LV_TEXT_ALIGN_LEFT);
-    label(s, t(state & BUSY ? T_WORKING : state & PENDING ? T_PENDING : T_READY), W - 316, 13, 300,
+    label(s, info ? t(T_INFO) : detail >= 0 ? items[detail].name : t(T_INSTALLED + (unsigned)tab), 24, 10, W / 2,
+          &lv_font_montserrat_20, CAPTION, LV_TEXT_ALIGN_LEFT);
+    label(s, t(state & BUSY ? T_WORKING : state & COPIED ? T_COPIED : state & NOT_COPIED ? T_NOT_COPIED :
+               state & PENDING ? T_PENDING : T_READY), W - 316, 13, 300,
           &lv_font_montserrat_14, TEXT, LV_TEXT_ALIGN_RIGHT);
-    if (detail >= 0) draw_detail();
+    if (info) draw_info();
+    else if (detail >= 0) draw_detail();
     else draw_list();
     for (i = 0; i < TABS; ++i) {
         lv_obj_t *o = bar(s, i * W / TABS + 3, H - 43, w - 6, 39, i == tab ? SELECT : BG), *l;
@@ -220,29 +322,34 @@ static void draw(void)
     }
 }
 
-static void leave_detail(void) { detail = -1; focus = 0; armed = 0; }
+static void leave_detail(void) { detail = -1; info = 0; focus = 0; armed = 0; }
 
 static void push(void)
 {
     static Row r[MAX_ITEMS];
+    if (info) { leave_detail(); focus = S_INFO; return; }
     if (detail >= 0) {
         const Item *p = &items[detail];
-        if (focus == 0) leave_detail();
+        int what[5], n = choices(what), on = focus < n ? what[focus] : BACK_BUTTON;
+        if (on == BACK_BUTTON) leave_detail();
         else if (state & BUSY) return;
-        else if (focus == 1 && (p->kind == 2 || p->upd[0])) {
+        else if (on == MAIN_BUTTON && (p->kind == 2 || p->upd[0])) {
             cf_manager_send(INSTALL, p->id);
             leave_detail();
-        } else if (focus == 2) {
+        } else if (on == REMOVE_BUTTON) {
             if (!armed) { armed = 1; return; }
             cf_manager_send(REMOVE, p->id);
             leave_detail();
-        }
+        } else if (on == ENABLE_ROW) cf_manager_send(ENABLE, p->id);
+        else if (on == AUTO_ROW) cf_manager_send(AUTOSTART, p->id);
         return;
     }
     if (focus >= rows(r)) return;
     if (tab != SETTINGS) { detail = map[focus]; focus = 0; }
-    else if (focus == 0) cf_manager_send(LOGGING, "");
-    else if (focus == 1) cf_manager_send(LANGUAGE, "");
+    else if (focus == S_LOGGING) cf_manager_send(LOGGING, "");
+    else if (focus == S_LANGUAGE) cf_manager_send(LANGUAGE, "");
+    else if (focus == S_LOGS) { if (!(state & BUSY)) cf_manager_send(COPY_LOGS, ""); }
+    else if (focus == S_INFO) { info = 1; focus = 0; armed = 0; }
     else if (!armed) armed = 1;
     else { armed = 0; cf_manager_send(RESTART, ""); }
 }
@@ -253,7 +360,7 @@ static int key(const CicFwKeyEventV1 *k)
     if (!k->pressed) return 1;
     if (k->key == CICFW_KEY_CW || k->key == CICFW_KEY_DOWN) step = 1;
     if (k->key == CICFW_KEY_CCW || k->key == CICFW_KEY_UP) step = -1;
-    if (step) {
+    if (step && !info) {
         focus += step;
         if (focus < 0) focus = 0;
         if (detail >= 0 && focus >= buttons()) focus = buttons() - 1;
@@ -263,7 +370,8 @@ static int key(const CicFwKeyEventV1 *k)
         tab = (tab + (k->key == CICFW_KEY_RIGHT ? 1 : TABS - 1)) % TABS;
         leave_detail();
     } else if (k->key == CICFW_KEY_BACK) {
-        if (detail >= 0) leave_detail();
+        if (info) { leave_detail(); focus = S_INFO; }
+        else if (detail >= 0) leave_detail();
         else { cfw_hmi_fullscreen(0); return 1; }
     }
     draw();

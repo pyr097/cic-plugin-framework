@@ -44,7 +44,8 @@
 
 typedef char same_values[CF_APP_SILENCE_MS == CFW_APP_HANG_MS && CF_APP_BACKGROUND == CFW_APP_BACKGROUND &&
                          CF_APP_LIST == CFW_HMI_LIST && CF_APP_SHOWN == CFW_HMI_SHOWN &&
-                         CF_APP_HIDDEN == CFW_HMI_HIDDEN && CFW_CAR_NO_SERVICE == CICFW_DIAGC_NO_SERVICE &&
+                         CF_APP_HIDDEN == CFW_HMI_HIDDEN &&
+                         CF_APP_BOOT == CFW_HMI_BOOT && CF_APP_OPENED == CFW_HMI_OPENED && CFW_CAR_NO_SERVICE == CICFW_DIAGC_NO_SERVICE &&
                          CFW_CAR_MOST == CICFW_DIAGC_MOST && CFW_CAR_LOST == CICFW_DIAGC_LOST &&
                          CFW_CAR_OPEN == CICFW_DIAGC_OPEN && CFW_CAR_IDENT_MAX == CICFW_DIAGC_ALL_MAX &&
                          CFW_CAR_IDENT_BYTES == CICFW_DIAGC_ALL_BYTES &&
@@ -764,7 +765,7 @@ static int handle(CfAppMsg *m)
     case CF_APP_SELECT: touched(); if (app.select) app.select((int)m->a); break;
     case CF_APP_HMI:
         if (m->a <= CF_APP_HIDDEN) on_page = m->a == CF_APP_SHOWN;
-        else touched();
+        else if (m->a != CF_APP_BOOT) touched();
         if (app.hmi) app.hmi(m->a);
         break;
     case CF_APP_LANGUAGE: if (app.language) app.language(m->a); break;

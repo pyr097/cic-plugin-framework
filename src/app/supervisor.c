@@ -50,6 +50,8 @@ typedef struct {
     int visible, ready;
     int page, page_shown;        /* a BMW page or screen of the app is open; it is in front */
     unsigned page_ms;
+    int boot;                    /* tell it that the user did not open it */
+    int running, crashed;        /* for the manager */
     unsigned flags;
     unsigned language, language_sent;
     int log_sent;
@@ -78,6 +80,9 @@ static int g_list_n, g_list_at;
 /* A descriptor per slot: data_mask belongs to the app that runs in it. */
 static CicFwDataModuleV1 g_desc[CF_MOD_MAX];
 static struct { char id[CF_ID_MAX], name[CF_NAME_MAX]; int slot, autostart; } g_next;
+static State *g_state[CF_MOD_MAX]; /* HMI thread */
+static int g_at_boot;
+void cf_app_at_boot(int on) { g_at_boot = on; }
 
 void cf_app_set_env(const CfAppEnv *env) { g_app = *env; }
 
@@ -217,6 +222,12 @@ static int start(State *s, Pipes *p)
     }
     fcntl(p->down[1], F_SETFL, O_NONBLOCK);
     fcntl(p->up[0], F_SETFL, O_NONBLOCK);
+    if (s->boot) { /* waits in the pipe: the app reads it before its first turn */
+        CfAppMsg m;
+        memset(&m, 0, sizeof m);
+        m.kind = CF_APP_HMI; m.a = CF_APP_BOOT;
+        if (write(p->down[1], &m, sizeof m) != (int)sizeof m) return 0; /* a full new pipe cannot happen */
+    }
     s->out = p->down[1];
     s->in = p->up[0];
     s->rx_size = 0;
@@ -361,6 +372,8 @@ static void ended(State *s, Pipes *p, int failed, const char *why)
     note(s, why);
     pthread_mutex_lock(&s->lock);
     wanted = s->autostart || (s->flags & CF_APP_BACKGROUND);
+    s->running = 0;
+    if (failed) s->crashed = 1;
     s->ready = s->want_full = s->page = s->page_shown = 0;
     s->head = s->count = s->hmi_count = s->rows.n = s->list.n = s->data_new = 0;
     s->retry = 0;
@@ -368,6 +381,7 @@ static void ended(State *s, Pipes *p, int failed, const char *why)
         if (now - s->started >= CF_APP_STABLE_MS) s->failures = 0;
         if (wanted && s->failures < CF_APP_RETRIES) {
             s->retry = 1;
+            s->boot = 1; /* nobody asked for its screen */
             s->retry_at = now + (CF_APP_RETRY_MS << s->failures);
         }
         ++s->failures;
@@ -413,6 +427,10 @@ static void *worker(void *arg)
                     if (!s->stop) g_app.turn(s->slot);
                     pthread_mutex_unlock(&s->lock);
                     note(s, "app: could not start cicfw-app");
+                } else {
+                    pthread_mutex_lock(&s->lock);
+                    s->running = 1;
+                    pthread_mutex_unlock(&s->lock);
                 }
             }
             usleep(s->pid > 0 ? 10000 : 50000);
@@ -466,6 +484,7 @@ static int m_init(const CicFwHostV1 *host, void **self)
     s->host = host;
     s->slot = g_next.slot;
     s->autostart = g_next.autostart;
+    s->boot = g_at_boot;
     s->pid = -1;
     s->launch = 1;
     strcpy(s->id, g_next.id);
@@ -478,6 +497,7 @@ static int m_init(const CicFwHostV1 *host, void **self)
         return -1;
     }
     pthread_detach(thread);
+    if (s->slot >= 0 && s->slot < CF_MOD_MAX) g_state[s->slot] = s;
     *self = s;
     return 0;
 }
@@ -486,6 +506,7 @@ static int m_init(const CicFwHostV1 *host, void **self)
 static void m_shutdown(void *self)
 {
     State *s = (State *)self;
+    if (s->slot >= 0 && s->slot < CF_MOD_MAX && g_state[s->slot] == s) g_state[s->slot] = 0;
     pthread_mutex_lock(&s->lock);
     s->stop = 1;
     clear_fixed(s);
@@ -609,6 +630,10 @@ static int32_t m_event(void *self, uint32_t kind, uint32_t id, const void *parce
         for (i = 0; i < s->hmi_count; ++i) apply(s, &s->hmi[i], id != 0);
         s->hmi_count = 0;
         break;
+    case CF_MOD_EV_OPENED:
+        s->boot = 0;
+        push(s, CF_APP_HMI, CF_APP_OPENED, 0, 0);
+        break;
     case CICFW_MOD_EV_FOCUS:
         listed(s);
         break;
@@ -652,6 +677,17 @@ static int32_t m_event(void *self, uint32_t kind, uint32_t id, const void *parce
     }
     pthread_mutex_unlock(&s->lock);
     return used;
+}
+
+unsigned cf_app_state(int slot)
+{
+    State *s = slot >= 0 && slot < CF_MOD_MAX ? g_state[slot] : 0;
+    unsigned r;
+    if (!s) return 0;
+    pthread_mutex_lock(&s->lock);
+    r = (s->running ? CF_APP_RUNNING : 0u) | (s->crashed ? CF_APP_CRASHED : 0u);
+    pthread_mutex_unlock(&s->lock);
+    return r;
 }
 
 const CicFwModuleV1 *cf_app_module(int slot, const char *id, const char *name, int autostart)

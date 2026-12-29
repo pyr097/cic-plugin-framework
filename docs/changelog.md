@@ -12,7 +12,13 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
   Auto follows the CIC, and any other language of the CIC gives English. The choice is one digit in `/mnt/hbdebug/cicfw/language`.
   Apps still receive the language of the CIC.
 - The shared UI components and the progress screen of the installer use the colours of the manager.
-- The app API, the ABIs and the USB layout do not change.
+- The ABIs and the USB layout do not change.
+- Each app can be set to start with the CIC, or be disabled without removing it.
+- The logs can be copied to the USB stick (`CFW_LOGS`).
+- Information page: version, free space, apps installed and running, apps closed by an error.
+- Two new app events, `CFW_HMI_BOOT` (started by CFW, do not ask for the screen) and `CFW_HMI_OPENED` (the entry of a running
+  app was opened).
+- Removing an app also forgets its autostart and disabled settings.
 
 ## 0.12.0 — isolated apps with diagnosis and BMW pages
 
