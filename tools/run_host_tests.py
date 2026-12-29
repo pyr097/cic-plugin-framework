@@ -102,7 +102,8 @@ def main() -> int:
     elif subprocess.call([str(ui_test)],env=env) != 0:rc=1
     manager=OUT/('test_manager.exe' if os.name=='nt' else 'test_manager')
     lvgl_only=[str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else [str(lib/'libcicfw-lvgl8.so.1'),'-lm']
-    if subprocess.call([*flags,'-I'+str(ROOT/'src'),*[str(ROOT/s) for s in ('tests/host/test_manager.c',
+    shim=['-I'+str(ROOT/'tests/host/windows')] if os.name=='nt' else []  # MinGW has no sys/statvfs.h
+    if subprocess.call([*flags,*shim,'-I'+str(ROOT/'src'),*[str(ROOT/s) for s in ('tests/host/test_manager.c',
                         'src/app/manager.c','src/app/font16.c','src/app/letters.c','src/runtime/lang.c')],*lvgl_only,'-o',str(manager)]) != 0:
         rc=1
     elif subprocess.call([str(manager)],env=env) != 0:rc=1
