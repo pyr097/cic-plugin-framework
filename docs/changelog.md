@@ -4,46 +4,40 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
-## 0.12.4 Release 1 — merged with the original
+## 0.12.4 Release 1
 
-- The original CFW 0.12.1 to 0.12.4 are merged in, with the app manager, the languages and the settings of this fork.
-- `CFW-Uninstaller-<version>.zip` keeps the apps, their data and logs, as the uninstaller of this fork always did.
+Changes since 0.12.0 Release 3. The base is now version 0.12.4 of the original (before: 0.12.0).
 
-## 0.12.4 — diagnosis that comes back by itself
+**Diagnosis**
 
-- When the ECUs answered and then only errors or silence arrive, the shared diagnosis service opens its session again after a few
-  requests, and looks for the route again if that is not enough. The values used to stay blank until the CIC was restarted.
+- When the control units stop answering properly, the connection now comes back by itself. Before, values could stay blank until
+  the CIC was restarted.
+- The engine control unit is now found on cars where it answers through another route, such as the E60 family.
+- A control unit that keeps asking for more time is given up after 30 seconds, so other apps get their turn.
+- One app can no longer read another app's values after the control unit refused to set them up.
+- An app whose connection had ended gets its value on the first request, without an error in between.
+- Changing the date of the CIC no longer holds up the connection or the log check.
 
-## 0.12.3 — engine of the E60 family, menu on 2009 CICs
+**Installer and uninstaller**
 
-- The engine ECU is found on cars where another tester than `F7`, `FA` or `F4` reaches it. The search used to end when any body
-  ECU answered, so on the E60 family the engine was reported as not answering.
-- When the engine and the body answer through different testers, the shared diagnosis service keeps one session with each.
-- When the build of the CIC cannot be read from its file, the USB installer takes the one Android Auto found, or tells a newer CIC
-  by its BMW DSP image. Without any sign of a newer one it uses the connector ids that the 2009 CICs need to show the menu entries.
-  `connector.txt` is no longer needed there.
-- `CFWINSTALL.TXT` says why the build could not be read and what the choice was based on.
-
-## 0.12.2 — installer and shared diagnosis
-
-- When the USB installer or the package worker is interrupted while it writes, the flash goes back to read-only.
-- On older HmiMain builds without seventeen free connector ids in a row, the USB installer stops before it changes anything. It
-  used to take ids of another plugin.
-- `CFW-Uninstaller-<version>.zip` removes CFW and its apps: extract it to an empty stick and insert it.
+- If writing is interrupted, the CIC's memory goes back to read-only.
+- `connector.txt` is no longer needed on 2009 CICs whose version cannot be read. `CFWINSTALL.TXT` says what was chosen and why.
+- On older CIC versions without enough free menu ids, the installer now stops before changing anything, instead of taking the
+  ids of another plugin.
+- The installer also finds a stick that the CIC mounted under another name.
 - `CFW/uninstall` and `CFW/uninstall_apps` also work as a folder or with a `.txt` ending.
-- Uninstalling opens the flash once for all the folders, and the installer also finds a stick that the CIC mounted under another name.
-- An app whose diagnosis service had ended gets its value at the first request, without an error in between.
-- An ECU that keeps asking for more time is left after 30 seconds, so the other apps get their turn.
-- A dynamic block that the ECU refused to define no longer counts as defined: the values of another app cannot be read as own.
-- A change of the date of the CIC no longer holds the diagnosis connection or the log check.
-- From the reviews of [@AdamOnDrive](https://github.com/AdamOnDrive) and, the connector ids, [@Pandza](https://github.com/Pandza).
+- The uninstaller works as before: it removes CFW and **keeps your apps, data and logs**, unless you add
+  `CFW/uninstall_apps` to the stick.
 
-## 0.12.1 — what an app costs
+**Logs**
 
-- With Logging on, the log of an isolated app that is on the screen has a `cpu:` line every 5 s: how busy the CIC is, the kernel,
-  the app and its job, how long the turns of the app took, the RAM of the app and what the CIC has left.
-- The graphics provider no longer writes surfaces, buffers and pixel values to the log on every opening. Failures and the chosen
-  `overlay path:` stay.
+- With logging on, an app on the screen writes its CPU and memory use to its log every 5 seconds.
+- The graphics part writes much less to the log.
+
+**Unchanged:** the app manager, its design, languages and settings of this fork. Apps need no changes.
+
+Thanks to [@AdamOnDrive](https://github.com/AdamOnDrive) and [@Pandza](https://github.com/Pandza), whose reviews of the original
+led to several of these fixes.
 
 ## 0.12.0, fork — app manager and languages
 
