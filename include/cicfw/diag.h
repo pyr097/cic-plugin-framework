@@ -89,8 +89,8 @@ int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline);
 int cicfw_moip_open_as(CicFwMoip *m, unsigned port, unsigned tester, cicfw_u32 deadline);
 /* Find the tester that reaches the ECUs of this car, without assuming F7. Opens
  * F7, FA, F4 and then every other 06/E0..06/FE instance of the registry, and
- * sends read-only identification to 12, 40 and 10. F7 or FA is taken on any
- * reply (negative ones count), another tester preferably when 12 answers.
+ * sends read-only identification to 12, 40 and 10. The search ends when 12
+ * answers (negative replies count); without it, the first tester that got any reply is taken.
  * *route: 0 = search; set to the tester found. A nonzero value is opened
  * directly, so keep it between calls. When nothing answers the first tester
  * that opened stays in use and *route remains 0. each_ms limits each open.
@@ -101,6 +101,12 @@ int cicfw_moip_open_auto(CicFwMoip *m, unsigned port, unsigned *route, unsigned 
 /* The same search with FA or F7 (prefer) tried first. Two sessions on one tester instance
  * disturb each other, so the shared service (diagc.h) uses FA and leaves F7 to the apps. */
 int cicfw_moip_open_prefer(CicFwMoip *m, unsigned port, unsigned prefer, unsigned *route,
+                           unsigned each_ms, char *note, unsigned note_size);
+/* What the search found. On some cars no tester reaches every ECU: on the E60 family F7, FA and F4 leave the
+ * engine silent and F2 reaches it. main = 0 searches; engine: 12 answered through main; other: a tester
+ * that answered for the body ECUs while main is the one for the engine, 0 = not needed. */
+typedef struct { unsigned main, other; int engine; } CicFwMoipRoutes;
+int cicfw_moip_open_routes(CicFwMoip *m, unsigned port, unsigned prefer, CicFwMoipRoutes *routes,
                            unsigned each_ms, char *note, unsigned note_size);
 /* send: 0 sent, -1 refused/I/O. tester must equal the session tester. */
 int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,

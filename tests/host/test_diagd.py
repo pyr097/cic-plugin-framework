@@ -66,6 +66,12 @@ class Car:
                     continue
                 if ecu != 0x12: continue                       # nobody there
                 if q[:2] == b'\x2c\x03': a = bytes([0x7f, 0x2c, 0x31])   # no block to clear
+                if q[:7] == b'\x2c\x01\xf3\x03\x99\x99\x01': a = bytes([0x7f, 0x2c, 0x31])
+                if q == b'\x22\xf1\x78':                       # never ready
+                    a, end = bytes([0x7f, 0x22, 0x78]), time.time() + 4
+                    while time.time() < end:
+                        c.sendall(bytes([0, 17, 2, 0xdb, 0, 0, 6, tester, 0, 0x50, 0x0c, 0, ecu, tester]) + a); time.sleep(0.2)
+                    continue
                 fault, self.fault = self.fault, None
                 if q in (b'\x1a\x80', b'\x22\xf1\x50'): self.idents += 1; self.fault, fault = fault, None
                 if fault == 'lost': continue
@@ -152,6 +158,20 @@ def main():
         own = ask('2C03F303+2C01F30312340101+22F303', repeat=2)
         check(all(x.startswith('rc=0') and '62F303' in x for x in own), 'refused clear of the block tolerated', own)
         check([q for _, q in car.log[before:]] == ['2c03f303', '2c01f30312340101', '22f303'] * 2, 'whole sequence sent', car.log[before:])
+        # The block of a client is only its own once the ECU has taken the definition.
+        def two(first, second):         # two requests on one connection
+            with socket.create_connection(('127.0.0.1', port)) as c:
+                c.settimeout(5); got = []
+                for req in (first, second):
+                    steps = b''.join(bytes([len(x)]) + x for x in map(bytes.fromhex, req.split('+')))
+                    c.sendall(bytes([0, 13 + len(steps)]) + b'CQ\x01\x12' + bytes([req.count('+') + 1]) + bytes(4) + b'\x03\xe8' + steps)
+                    got.append(self_frame(c)[12:].hex().upper())
+                return got
+        self_frame = Car.frame
+        check(two('2C03F303+2C01F30312340101', '22F303')[1].startswith('62F303'), 'own block read later')
+        for q in ('2C03F303+2C01F30399990101', '2C03F303'):
+            at = len(car.log)
+            check(two(q, '22F303')[1] == '7F2231' and '22f303' not in [x for _, x in car.log[at:]], 'block not taken: ' + q)
         # Missed replies: the session stays, and a late reply never answers the next read.
         sessions, idents = len(car.sessions), car.idents
         car.delay = 0.01
@@ -168,6 +188,9 @@ def main():
         car.fault = 'closed'
         check('rc=-1 nrc=11' in ask('2C100005')[0], 'lost connection told')
         check(ask('2C100005', timeout=1500)[0].startswith('rc=0') and len(car.sessions) == sessions + 1, 'opened again')
+        start = time.time()
+        check(ask('22F178')[0].startswith('rc=2') and time.time() - start < 3.5, 'an ECU that is never ready', time.time() - start)
+        time.sleep(3)
         everyone = ask('1A80', every=True, ecu='EF', age=200, timeout=800)
         check(everyone == ['rc=3 ' + ' '.join(e + ':5A8001' + '00' * 21 for e in ('12', '40', '60'))], 'identify all', everyone)
         check(ask('22F190', every=True, ecu='DF', age=200) == ['rc=-1'], 'identify all sends identifications only')
@@ -197,6 +220,19 @@ def main():
         time.sleep(0.3); port = p
         check(ask('22F190', ready=True)[0].startswith('rc=-1 nrc=81'), 'no connection told')
         check('rc=-1 nrc=81' in ask('22F190')[0], 'no connection told by a query')
+    finally:
+        d.kill(); d.wait()
+    # The service ends and starts again between two requests of a client: no request is lost.
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+    exe = [exe[0], '-p', str(car.port), '-l', str(port)]
+    d = subprocess.Popen(exe)
+    try:
+        time.sleep(0.5)
+        c = subprocess.Popen([str(OUT / ('diagc_tool' + EXT)), str(port), '2', '2500', '0', '1000', '12', '22F190'],
+                             stdout=subprocess.PIPE, text=True)
+        c.stdout.readline(); d.kill(); d.wait(); d = subprocess.Popen(exe)
+        check(c.stdout.readline().startswith('rc=0'), 'connection opened again for the same request')
+        c.wait(10)
     finally:
         d.kill()
     if not fails:

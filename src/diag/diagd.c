@@ -1,6 +1,7 @@
 /* cfwdiagd: the shared diagnosis service (include/cicfw/diagc.h).
  *
- * One thread per client, one worker. The worker owns the only MOIP session and runs one
+ * One thread per client, one worker. The worker owns the MOIP session (a second one on cars where no tester
+ * reaches every ECU) and runs one
  * request sequence at a time, with a pause between them. Requests of the app on the screen go
  * first, but one in background never waits longer than AGED_MS for its turn. Clients wait for
  * their job; equal jobs are merged and answers are kept for later clients. The process is started by the first client and ends
@@ -14,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <time.h>
 
 #define MAX_CLIENTS 12
 #define MAX_JOBS    MAX_CLIENTS /* a client has one request at a time */
@@ -24,6 +26,9 @@
 #define RELEASE_MS  15000u /* idle time before the MOIP session is given back */
 #define EXIT_MS     60000u
 #define PENDING_MS  5000u
+#ifndef STALL_MS
+#define STALL_MS 30000u /* an ECU that keeps asking for time does not hold the others longer */
+#endif
 /* Pace, counted from the end of the previous request. */
 #define GAP_MS      10u    /* always: leaves room for the CIC's own messages */
 #define BACK_GAP_MS 100u   /* between two in background */
@@ -33,6 +38,11 @@
 /* No ECU answered yet and the route is not proven (ignition off): look for it again. */
 #define ROUTE_SILENCES 4u
 #define ROUTE_AGAIN_MS 30000u
+/* A session that did answer and now only gives errors or silence is opened again; no answer after that either: new search. */
+#define DEAF_REQUESTS 6u
+#ifndef DEAF_MS
+#define DEAF_MS 5000u
+#endif
 /* F7 is what apps with their own session use; FA reaches the same ECUs. */
 #define SERVICE_TESTER 0xfau
 
@@ -61,6 +71,9 @@ typedef struct {
 
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t work = PTHREAD_COND_INITIALIZER, done = PTHREAD_COND_INITIALIZER;
+#ifndef _WIN32
+static clockid_t work_clock = CLOCK_REALTIME;
+#endif
 static Job jobs[MAX_JOBS];
 static Stored cache[MAX_CACHE];
 static unsigned long next_order, next_client;
@@ -139,8 +152,17 @@ static void keep(const Job *j)
 static unsigned char late[256];     /* a reply was missed in this session and may still come */
 static unsigned char protocol[256]; /* identification it answers, as cf_ident() */
 static unsigned long owner[256];    /* client that defined its dynamic block */
-static unsigned route, silences;
+static CicFwMoipRoutes routes;
+static unsigned silences;
+static unsigned deaf;               /* requests of the main session without an answer since the last one */
+static cicfw_u32 deaf_since;
+static int renewed;                 /* it was opened again for that and nothing has answered yet */
 static int heard;                   /* something answered in this session */
+static int engine_silent;           /* the engine was asked and its route is not known */
+static CicFwMoip second;            /* session of routes.other */
+static unsigned char via[256];      /* session that reaches each ECU: 0 not known, 1 main, 2 second */
+
+static int is_engine(unsigned target) { return target == 0x12u || target == 0x13u; }
 
 static void failed(Answer *a, unsigned reason, const char *format, ...)
 {
@@ -160,23 +182,46 @@ static int ready(CicFwMoip *m, Answer *a)
     static cicfw_u32 refused, searched;
     static int was_refused, rc;
     static char note[400];
-    if (m->sock >= 0 && !route && !heard && silences >= ROUTE_SILENCES && cicfw_clock_ms() - searched >= ROUTE_AGAIN_MS)
+    if (m->sock >= 0 && cicfw_clock_ms() - searched >= ROUTE_AGAIN_MS &&
+        ((!routes.main && !heard && silences >= ROUTE_SILENCES) || (engine_silent && !routes.engine))) {
         cicfw_moip_close(m);
+        routes.main = 0;            /* the ignition may be on now */
+    } else if (m->sock >= 0 && deaf >= DEAF_REQUESTS && cicfw_clock_ms() - deaf_since >= DEAF_MS &&
+               (!renewed || cicfw_clock_ms() - searched >= ROUTE_AGAIN_MS)) {
+        cicfw_moip_close(m);
+        if (renewed) routes.main = 0;
+        renewed = 1;
+    }
     if (m->sock < 0 && (!was_refused || cicfw_clock_ms() - refused >= REOPEN_MS)) {
+        cicfw_moip_close(&second);
+        if (!routes.main) memset(via, 0, sizeof via);
         note[0] = 0;
-        rc = cicfw_moip_open_prefer(m, moip_port, SERVICE_TESTER, &route, 8000u, note, sizeof note);
+        rc = cicfw_moip_open_routes(m, moip_port, SERVICE_TESTER, &routes, 8000u, note, sizeof note);
         if (rc == -1) { /* a broken connection is worth a second try */
             note[0] = 0;
-            rc = cicfw_moip_open_prefer(m, moip_port, SERVICE_TESTER, &route, 8000u, note, sizeof note);
+            rc = cicfw_moip_open_routes(m, moip_port, SERVICE_TESTER, &routes, 8000u, note, sizeof note);
         }
         was_refused = rc != 0;
         refused = searched = cicfw_clock_ms();
-        silences = 0;
-        heard = 0;
+        silences = deaf = 0;
+        heard = engine_silent = 0;
         memset(late, 0, sizeof late);
     }
     failed(a, was_refused ? CICFW_DIAGC_OPEN + (unsigned)-rc : 0u, "%s", note);
     return !was_refused;
+}
+
+/* The session for the ECUs that the one of the engine does not reach. 0 = there is none. */
+static CicFwMoip *body_session(void)
+{
+    static cicfw_u32 refused;
+    static int was_refused;
+    if (!routes.other) return 0;
+    if (second.sock >= 0) return &second;
+    if (was_refused && cicfw_clock_ms() - refused < REOPEN_MS) return 0;
+    was_refused = cicfw_moip_open_as(&second, moip_port, routes.other, cicfw_clock_ms() + 8000u) != 0;
+    refused = cicfw_clock_ms();
+    return was_refused ? 0 : &second;
 }
 
 /* A positive reply repeats part of the request: it tells one read from another of the same service. */
@@ -190,32 +235,45 @@ static int echoes(const unsigned char *req, const CicFwDiagFrame *f)
     }
 }
 
+static void unanswered(const CicFwMoip *m)
+{
+    if (m != &second && !deaf++) deaf_since = cicfw_clock_ms();
+}
+
 /* One request. A missed reply or a MOST error keeps the session: opening another takes over 2 s. */
 static int exchange(CicFwMoip *m, unsigned target, const unsigned char *req, unsigned n, unsigned timeout,
                     Answer *a, CicFwDiagFrame *f)
 {
     int ident = cf_ident(req, n);
-    cicfw_u32 deadline;
+    cicfw_u32 deadline, sent;
     unsigned guard;
     a->nrc = 0;
     if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto lost;
-    deadline = cicfw_clock_ms() + timeout;
+    sent = cicfw_clock_ms();
+    deadline = sent + timeout;
     for (guard = 0; guard < 256u; ++guard) {
         int r = cicfw_moip_receive(m, f, deadline);
         if (!r) break;
         if (r < 0 && m->most_error) {
             late[target] = 1;
+            unanswered(m);
             failed(a, CICFW_DIAGC_MOST, "ecu=%02X service=%02X MOST error %02X/%02X", target, req[0], m->most_error, m->most_info);
             return -1;
         }
         if (r < 0) goto lost;
         if (f->source != target || f->target != m->tester || !f->size) continue;
         if (f->size == 3u && f->bytes[0] == 0x7f && f->bytes[1] == req[0]) {
-            if (f->bytes[2] == 0x78) { deadline = cicfw_clock_ms() + PENDING_MS; continue; }
+            if (f->bytes[2] == 0x78) {
+                if (cicfw_clock_ms() - sent >= STALL_MS) break;
+                deadline = cicfw_clock_ms() + PENDING_MS;
+                continue;
+            }
             a->nrc = f->bytes[2];
         } else if (!echoes(req, f)) continue;
         heard = 1;
-        if (!route) route = m->tester;
+        if (m != &second) deaf = renewed = 0;
+        if (!routes.main) routes.main = m->tester;
+        if (is_engine(target)) { routes.engine = 1; engine_silent = 0; }
         if (ident) {
             late[target] = 0;       /* it answers in order: nothing older is left */
             if (!a->nrc) protocol[target] = (unsigned char)ident;
@@ -224,6 +282,8 @@ static int exchange(CicFwMoip *m, unsigned target, const unsigned char *req, uns
     }
     late[target] = 1;
     ++silences;
+    unanswered(m);
+    if (is_engine(target)) engine_silent = 1;
     return 2;
 lost:
     failed(a, CICFW_DIAGC_LOST, "ecu=%02X service=%02X connection lost net=%d", target, req[0], m->network);
@@ -249,10 +309,24 @@ static void run_all(CicFwMoip *m, const Job *j, Answer *a)
 {
     static CicFwDiagFrame frames[CICFW_DIAGC_ALL_MAX];
     const unsigned char *req = j->key + 3;
-    int i, n = cicfw_diag_collect(m, j->key[0], req, j->key[2], frames, CICFW_DIAGC_ALL_MAX, j->timeout, j->all);
+    CicFwMoip *body;
+    int i, k, more, n = cicfw_diag_collect(m, j->key[0], req, j->key[2], frames, CICFW_DIAGC_ALL_MAX, j->timeout, j->all);
     if (n < 0) {
         failed(a, CICFW_DIAGC_LOST, "ecu=%02X identification lost net=%d", j->key[0], m->network);
         return;
+    }
+    for (i = 0; i < n; ++i) if (frames[i].source < 256u) via[frames[i].source] = 1;
+    body = n < (int)CICFW_DIAGC_ALL_MAX ? body_session() : 0;
+    if (body) {                 /* the ECUs that only the other tester reaches */
+        more = cicfw_diag_collect(body, j->key[0], req, j->key[2], frames + n, CICFW_DIAGC_ALL_MAX - (unsigned)n, j->timeout, j->all);
+        for (k = i = n; i < n + more; ++i) {
+            unsigned source = frames[i].source;
+            if (source >= 256u || via[source] == 1u) continue;
+            via[source] = 2;
+            if (k != i) frames[k] = frames[i];
+            ++k;
+        }
+        if (more > 0) n = k;
     }
     for (i = 0; i < n; ++i) {
         const CicFwDiagFrame *f = &frames[i];
@@ -260,9 +334,10 @@ static void run_all(CicFwMoip *m, const Job *j, Answer *a)
         idents[i].size = (unsigned char)(f->size < CICFW_DIAGC_ALL_BYTES ? f->size : CICFW_DIAGC_ALL_BYTES);
         memcpy(idents[i].bytes, f->bytes, idents[i].size);
         if (f->source < 256u && f->bytes[0] != 0x7f) protocol[f->source] = (unsigned char)cf_ident(req, j->key[2]);
+        if (is_engine(f->source)) { routes.engine = 1; engine_silent = 0; }
     }
-    if (n) heard = 1;
-    if (n && !route) route = m->tester;
+    if (n) { heard = 1; deaf = renewed = 0; }
+    if (n && !routes.main) routes.main = m->tester;
     a->result = 0;
     a->nrc = (unsigned)n;
 }
@@ -270,6 +345,7 @@ static void run_all(CicFwMoip *m, const Job *j, Answer *a)
 static void run(CicFwMoip *m, const Job *j, Answer *a)
 {
     static CicFwDiagFrame f;
+    CicFwMoip *use;
     unsigned at, target = j->key[0];
     a->result = -1;
     a->nrc = a->size = 0;
@@ -293,11 +369,23 @@ static void run(CicFwMoip *m, const Job *j, Answer *a)
             break;
         }
         if (!ready(m, a)) { a->result = -1; return; }
-        a->result = settle(m, target, req, j->key[at], j->timeout, a, &f);
+        use = m;
+        if (via[target] == 2u && !(use = body_session())) {
+            failed(a, CICFW_DIAGC_LOST, "ecu=%02X no session for tester %02X", target, routes.other);
+            return;
+        }
+        a->result = settle(use, target, req, j->key[at], j->timeout, a, &f);
         if (a->result) break;
         if (defines(req)) owner[target] = 0;
-        a->result = exchange(m, target, req, j->key[at], j->timeout, a, &f);
-        if (defines(req) && (a->result == 0 || a->result == 1)) owner[target] = j->client;
+        a->result = exchange(use, target, req, j->key[at], j->timeout, a, &f);
+        /* Never heard through the tester of the engine: ask through the other one. A clear is sent once. */
+        if (a->result == 2 && use == m && !via[target] && !is_engine(target) && req[0] != 0x14 && (use = body_session()) != 0) {
+            late[target] = 0;
+            a->result = exchange(use, target, req, j->key[at], j->timeout, a, &f);
+            if (a->result == 0 || a->result == 1) via[target] = 2;
+        } else if (use == m && (a->result == 0 || a->result == 1)) via[target] = 1;
+        /* Refused or only cleared: what the block has may be from somebody else. */
+        if (defines(req) && !a->result && !clears_block(req, j->key[at])) owner[target] = j->client;
         if (a->result == 1 && clears_block(req, j->key[at]) && at + 1u + j->key[at] < j->size) continue;
         if (a->result) break;
     }
@@ -310,10 +398,16 @@ static void run(CicFwMoip *m, const Job *j, Answer *a)
 static void wait_ms(pthread_cond_t *c, unsigned ms)
 {
     struct timespec t;
+#ifdef _WIN32
     struct timeval now;
     gettimeofday(&now, 0);
-    t.tv_sec = now.tv_sec + (long)(ms / 1000u);
-    t.tv_nsec = now.tv_usec * 1000L + (long)(ms % 1000u) * 1000000L;
+    t.tv_sec = now.tv_sec;
+    t.tv_nsec = now.tv_usec * 1000L;
+#else
+    clock_gettime(work_clock, &t);
+#endif
+    t.tv_sec += (long)(ms / 1000u);
+    t.tv_nsec += (long)(ms % 1000u) * 1000000L;
     if (t.tv_nsec >= 1000000000L) { t.tv_nsec -= 1000000000L; ++t.tv_sec; }
     pthread_cond_timedwait(c, &mx, &t);
 }
@@ -352,21 +446,24 @@ static void *worker(void *arg)
     cicfw_u32 used = cicfw_clock_ms();
     (void)arg;
     memset(&m, 0, sizeof m);
-    m.sock = -1;
+    m.sock = second.sock = -1;
     ended.any = ended.front = ended.back = used - 1000u;
     pthread_mutex_lock(&mx);
     for (;;) {
         int waiting;
         Job *j = next_job(&waiting);
         if (!j && waiting) {
-            /* Not a timed wait: that one follows the date, which the CIC changes. */
+            /* Not a timed wait: that one may follow the date, which the CIC changes. */
             pthread_mutex_unlock(&mx);
             cf_nap(NAP_MS);
             pthread_mutex_lock(&mx);
             continue;
         }
         if (!j) {
-            if (m.sock >= 0 && cicfw_clock_ms() - used >= RELEASE_MS) cicfw_moip_close(&m);
+            if (cicfw_clock_ms() - used >= RELEASE_MS) {
+                if (m.sock >= 0) cicfw_moip_close(&m);
+                if (second.sock >= 0) cicfw_moip_close(&second);
+            }
             wait_ms(&work, 1000u);
             continue;
         }
@@ -543,6 +640,13 @@ int main(int argc, char **argv)
     if (WSAStartup(MAKEWORD(2, 2), &ws)) return 1;
 #else
     int one = 1;
+    pthread_condattr_t steady;
+    /* The date may go back an hour, and the car would stay taken for as long. */
+    if (!pthread_condattr_init(&steady)) {
+        if (!pthread_condattr_setclock(&steady, CLOCK_MONOTONIC) && !pthread_cond_init(&work, &steady))
+            work_clock = CLOCK_MONOTONIC;
+        pthread_condattr_destroy(&steady);
+    }
     signal(SIGPIPE, SIG_IGN);
     signal(SIGHUP, SIG_IGN);
 #endif

@@ -25,6 +25,9 @@
 #include <unistd.h>
 #ifdef __QNXNTO__
 #include <spawn.h>
+#include <devctl.h>
+#include <sys/mman.h>
+#include <sys/procfs.h>
 #endif
 
 #ifndef CF_APP_DATA_ROOT
@@ -40,6 +43,9 @@
 #define HIDDEN_MS 100u
 #define BEAT_MS 1000u
 #define JOBS 16u
+#ifndef CF_APP_PERF_MS
+#define CF_APP_PERF_MS 5000u
+#endif
 #define REST_MS 300u /* longest rest after a slow frame */
 
 typedef char same_values[CF_APP_SILENCE_MS == CFW_APP_HANG_MS && CF_APP_BACKGROUND == CFW_APP_BACKGROUND &&
@@ -603,7 +609,7 @@ static pid_t guard_start(void)
     wait.tv_sec = 3; wait.tv_usec = 0;
     if (pid > 0 && (select(p[0] + 1, &set, 0, 0, &wait) != 1 || read(p[0], &byte, 1) != 1 || byte != 'R')) {
         kill(pid, SIGKILL);
-        waitpid(pid, &status, 0);
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
         pid = -1;
     }
     close(p[0]);
@@ -834,6 +840,126 @@ static int load(void)
     return 0;
 }
 
+/* ---- what the app costs, in its log while it is on the screen ---- */
+
+typedef unsigned long long Nano;
+typedef struct { Nano wall, idle, kernel, app, job; } CpuTimes;
+static struct { CpuTimes t; uint32_t at, frames, ms, most; int have; } perf;
+
+/* CPU time in ns of one process (tid 0) or of one of its threads. 0 = read. */
+static int cpu_of(const char *process, int tid, Nano *ns)
+{
+#ifdef __QNXNTO__
+    int fd = open(process, O_RDONLY), rc = -1;
+    if (fd < 0) return -1;
+    if (tid) {
+        procfs_status st;
+        memset(&st, 0, sizeof st);
+        st.tid = tid;
+        if (devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof st, 0) == EOK && st.tid == tid) { *ns = st.sutime; rc = 0; }
+    } else {
+        procfs_info in;
+        memset(&in, 0, sizeof in);
+        if (devctl(fd, DCMD_PROC_INFO, &in, sizeof in, 0) == EOK) { *ns = in.utime + in.stime; rc = 0; }
+    }
+    close(fd);
+    return rc;
+#else
+    struct timespec t;
+    (void)process; (void)tid;
+    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t)) return -1;
+    *ns = (Nano)t.tv_sec * 1000000000ULL + (Nano)t.tv_nsec;
+    return 0;
+#endif
+}
+
+/* Only this process and the kernel, whose first thread runs when nothing else does. Never HmiMain: reading its
+ * times can restart the CIC. */
+static int cpu_read(CpuTimes *t)
+{
+    struct timespec now;
+    memset(t, 0, sizeof *t);
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    t->wall = (Nano)now.tv_sec * 1000000000ULL + (Nano)now.tv_nsec;
+#ifdef __QNXNTO__
+    if (cpu_of("/proc/1/as", 1, &t->idle) || cpu_of("/proc/1/as", 0, &t->kernel)) return -1;
+    t->kernel = t->kernel > t->idle ? t->kernel - t->idle : 0; /* the process counts that thread too */
+    if (job_started) (void)cpu_of("/proc/self/as", (int)job_thread, &t->job);
+#endif
+    return cpu_of("/proc/self/as", 0, &t->app);
+}
+
+/* RAM in KB: free in the CIC, and mapped by this process alone (libraries' code and the screen left out). 0 = unknown. */
+static void ram_read(unsigned long *spare, unsigned long *own)
+{
+#ifdef __QNXNTO__
+    static procfs_mapinfo map[384];
+    struct stat st;
+    int fd, n = 0, i;
+    *spare = stat("/proc", &st) == 0 ? (unsigned long)(st.st_size / 1024) : 0;
+    *own = 0;
+    fd = open("/proc/self/as", O_RDONLY);
+    if (fd < 0) return;
+    if (devctl(fd, DCMD_PROC_MAPINFO, map, sizeof map, &n) == EOK) {
+        if (n > (int)(sizeof map / sizeof *map)) n = sizeof map / sizeof *map;
+        for (i = 0; i < n; ++i)
+            if ((map[i].flags & MAP_ANON) || (map[i].flags & (MAP_PRIVATE | MAP_PHYS)) == MAP_PRIVATE)
+                *own += (unsigned long)(map[i].size / 1024u);
+    }
+    close(fd);
+#else
+    long pages = 0, resident = 0;
+    FILE *f = fopen("/proc/self/statm", "r");
+    *spare = *own = 0;
+    if (!f) return;
+    if (fscanf(f, "%ld %ld", &pages, &resident) == 2) *own = (unsigned long)resident * (unsigned long)(sysconf(_SC_PAGESIZE) / 1024);
+    fclose(f);
+#endif
+}
+
+static unsigned per_mille(Nano now, Nano before, Nano wall)
+{ return now > before ? (unsigned)((now - before) * 1000u / wall) : 0u; }
+
+static void perf_frame(uint32_t ms)
+{
+    perf.frames++;
+    perf.ms += ms;
+    if (ms > perf.most) perf.most = ms;
+}
+
+static void perf_check(uint32_t now)
+{
+    CpuTimes t;
+    if (!visible || !log_file) { perf.have = 0; return; }
+    if (perf.have && now - perf.at < CF_APP_PERF_MS) return;
+    if (cpu_read(&t)) {
+        if (perf.have >= 0 && !perf.at) cfw_log("cpu: not readable");
+        perf.at = now ? now : 1u;
+        perf.have = -1;
+        return;
+    }
+    if (perf.have > 0 && t.wall > perf.t.wall) {
+        Nano wall = t.wall - perf.t.wall;
+        unsigned idle = per_mille(t.idle, perf.t.idle, wall), kernel = per_mille(t.kernel, perf.t.kernel, wall);
+        unsigned own = per_mille(t.app, perf.t.app, wall), job = per_mille(t.job, perf.t.job, wall);
+        unsigned long spare, ram;
+        char cic[64] = "", left[32] = "";
+#ifdef __QNXNTO__
+        snprintf(cic, sizeof cic, "CIC %u%%, kernel %u.%u%%, ", idle >= 1000u ? 0u : (1000u - idle) / 10u, kernel / 10u, kernel % 10u);
+#else
+        (void)idle; (void)kernel;
+#endif
+        ram_read(&spare, &ram);
+        if (spare) snprintf(left, sizeof left, ", %lu MB free in the CIC", spare / 1024u);
+        cfw_log("cpu: %sapp %u.%u%% (its job %u.%u%%); %u turns, %u ms each, longest %u ms; ram: app %lu KB%s", cic, own / 10u, own % 10u,
+                job / 10u, job % 10u, (unsigned)perf.frames, (unsigned)(perf.frames ? perf.ms / perf.frames : 0u), (unsigned)perf.most, ram, left);
+    }
+    memset(&perf, 0, sizeof perf);
+    perf.t = t;
+    perf.at = now ? now : 1u;
+    perf.have = 1;
+}
+
 int main(int argc, char **argv)
 {
     CfAppMsg m;
@@ -881,6 +1007,8 @@ int main(int argc, char **argv)
             if (app.tick) app.tick(elapsed);
             if (visible && !leaving) code = paint(elapsed);
             took = visible ? cfw_time_ms() - now : 0;
+            if (visible) perf_frame(took);
+            perf_check(cfw_time_ms());
         }
         if (now - beat >= BEAT_MS) {
             beat = now;
@@ -913,7 +1041,7 @@ int main(int argc, char **argv)
     /* A failed close leaves the guard to retry once this process is gone. */
     if (guardian > 0 && code != 4) {
         kill(guardian, SIGTERM);
-        waitpid(guardian, &status, 0);
+        while (waitpid(guardian, &status, 0) < 0 && errno == EINTR) {}
     }
     fflush(0);
     _exit(code); /* a job may still be running: no library teardown under it */

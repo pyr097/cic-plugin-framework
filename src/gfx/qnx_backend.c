@@ -25,7 +25,6 @@ static unsigned char *staging_alloc(size_t bytes)
                    MAP_PHYS | MAP_ANON, NOFD, 0);
     if (p == MAP_FAILED) { fprintf(stderr, "staging mmap nocache failed: %d\n", errno); return 0; }
     memset(p, 0, bytes);
-    fprintf(stderr, "staging %lu B uncached contiguous\n", (unsigned long)bytes);
     return p;
 #else
     return calloc(1, bytes);
@@ -136,35 +135,11 @@ static void unregister_(void *u, int c)
         else unlink(q->owner_path);
     }
 }
-/* Diagnostic: log the first GetVfb answers (they change on every frame) and describe words 1/2 (the AA
- * splash calls word 2 "alpha sid"). Read-only: attach, get_info, free. */
-static void vfb_describe(CfQnxGfx *q, int k, int sid)
-{
-    void *h = 0;
-    CfGfSurfaceInfo info;
-    int rc;
-    if (sid < 0) return;
-    rc = gf_surface_attach_by_sid(&h, q->dev, (unsigned)sid);
-    if (rc != 0) { fprintf(stderr, "VFBDIAG word%d sid=%d attach rc=%d\n", k, sid, rc); return; }
-    memset(&info, 0, sizeof info);
-    if (gf_surface_get_info(h, &info))
-        fprintf(stderr, "VFBDIAG word%d sid=%d %dx%d format=%x stride=%u flags=%x\n",
-                k, sid, info.width, info.height, info.format, info.stride, info.flags);
-    else fprintf(stderr, "VFBDIAG word%d sid=%d get_info failed\n", k, sid);
-    gf_surface_free(h);
-}
 static int get_(void *u, int c, int v[3])
 {
-    static int last[3] = {-2, -2, -2}, told;
     CfQnxGfx *q = u;
     int rc = lmgrGetVfb(c, v);
-    if (rc == 0 && told < 4 && (v[0] != last[0] || v[1] != last[1] || v[2] != last[2])) {
-        int k;
-        ++told;
-        fprintf(stderr, "VFBDIAG cid=%d words={%d,%d,%d}\n", c, v[0], v[1], v[2]);
-        for (k = 1; k < 3; ++k) if (v[k] != last[k]) vfb_describe(q, k, v[k]);
-        last[0] = v[0]; last[1] = v[1]; last[2] = v[2];
-    } else if (rc != 0) fprintf(stderr, "VFBDIAG cid=%d GetVfb rc=%d\n", c, rc);
+    if (rc != 0) fprintf(stderr, "overlay: no buffer for cid %d: %d\n", c, rc);
     if (rc == 0) {
         /* The VFB just written must be in front now. If it is still the hidden one, the
          * swap is late or there is a single VFB: keep every known VFB up to date. */
@@ -172,10 +147,7 @@ static int get_(void *u, int c, int v[3])
             q->all = 1;
             fprintf(stderr, "overlay buffers: sid %d did not swap, writing all of them\n", v[0]);
         }
-        else if (q->written && v[0] != q->written && !q->swaps && !q->all) {
-            q->swaps = 1;
-            fprintf(stderr, "overlay buffers: they swap, writing only the hidden one\n");
-        }
+        else if (q->written && v[0] != q->written && !q->swaps && !q->all) q->swaps = 1;
         q->hidden = v[0];
     }
     return rc;
@@ -263,7 +235,6 @@ static int learn_order(CfQnxGfx *q, int i)
         for (c = 0; c < 4; ++c) if (((known[0] >> (c * 8u)) & 255u) == v) break;
         q->order[k] = (unsigned char)c; q->fixed[k] = (unsigned char)v;
     }
-    fprintf(stderr, "overlay pixel: FF112233 stored as %08X, FF445566 as %08X\n", got[0], got[1]);
     for (c = 0; c < 3; ++c) if (!memchr(q->order, (int)c, 4)) return 1;
     return to_vfb(q, known[0]) == got[0] && to_vfb(q, known[1]) == got[1] ? 0 : 1;
 }
@@ -431,12 +402,14 @@ static int map_(void *user, int sid, CfGfxSurface *s)
     if (gf_surface_attach_by_sid(&handle, q->dev, (unsigned)sid) != 0) return 1;
     memset(&info, 0, sizeof info);
     if (!gf_surface_get_info(handle, &info)) { gf_surface_free(handle); return -1; }
-    fprintf(stderr, "VFB sid=%d %dx%d format=%x stride=%u flags=%x vaddr=%p\n",
-            sid, info.width, info.height, info.format, info.stride, info.flags, info.vaddr);
     /* Our own BGRA8888 staging memory and a GF drawing context, as the AA splash
      * does. push_ writes to the destination vaddr instead when that is faster. */
     if (info.format == 0x1420u || info.format == 0x1310u) s->format = CF_GFX_BGRA8888;
-    else { gf_surface_free(handle); return 1; }
+    else {
+        fprintf(stderr, "overlay: unknown format %x, %dx%d\n", info.format, info.width, info.height);
+        gf_surface_free(handle);
+        return 1;
+    }
     if (info.sid != (unsigned)sid ||
         info.width < 1 || info.width > CF_GFX_MAX_WIDTH ||
         info.height < 1 || info.height > CF_GFX_MAX_HEIGHT || info.stride > 1048576u) {
@@ -506,8 +479,8 @@ int cf_qnx_gfx_init(CfQnxGfx *q, int *w, int *h)
         cf_qnx_gfx_finish(q); return -1;
     }
     *w = disp.width; *h = disp.height;
-    fprintf(stderr, "CIC display %dx%d format=%x; cid=%d\n", *w, *h, disp.format, CF_GFX_CID);
     if (*w < 1 || *h < 1 || *w > CF_GFX_MAX_WIDTH || *h > CF_GFX_MAX_HEIGHT) {
+        fprintf(stderr, "overlay: display %dx%d not supported\n", *w, *h);
         cf_qnx_gfx_finish(q); return -1;
     }
     return 0;

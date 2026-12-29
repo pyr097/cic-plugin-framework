@@ -292,7 +292,7 @@ def stage_usb(pkg, cfwtool):
     (usb / 'README.txt').write_bytes((
         f'CFW {version()}: extract everything to the root of a FAT32 USB stick.\r\n'
         'Insert it once the CIC has started. Report: CFWINSTALL.TXT. It restarts only if something changes.\r\n'
-        'Uninstall: create an empty file CFW/uninstall (and CFW/uninstall_apps to delete the apps too).\r\n'
+        'Uninstall: extract CFW-Uninstaller-' + version() + '.zip to an empty stick and insert it (apps are kept).\r\n'
         'Free space in /mnt/hbdebug: create an empty file CFW/clean_space (deletes leftover CicCmd* files).\r\n'
         'Apps: plugins/ folder. New ones are installed and older ones are updated automatically. Manage them in Settings > CFW.\r\n'
         'Language of CFW: Settings > CFW > Language (Auto follows the CIC).\r\n'
@@ -301,18 +301,47 @@ def stage_usb(pkg, cfwtool):
         'Wait for the operation to finish, then restart the CIC to apply the changes.\r\n'
         'Requires REMOTE_HMI to be active (as AAPlugin does).\r\n').encode('ascii'))
     rel = ROOT / 'out' / f'CFW-{ver}-usb.zip'
-    files = sorted(p for p in usb.rglob('*') if p.is_file())
     issues = check_usb(usb)
     if issues: raise ValueError(issues)
-    with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
-        for p in files:
-            info = zipfile.ZipInfo(p.relative_to(usb).as_posix())
-            info.compress_type = zipfile.ZIP_DEFLATED
-            exe = p.name in ('cfwtool', 'cfwsplash', 'cfwdiagd', 'cicfw-app') or p.suffix == '.sh'
-            info.external_attr = (0o100755 if exe else 0o100644) << 16
-            z.writestr(info, p.read_bytes())
+    write_zip(rel, {p.relative_to(usb).as_posix(): p.read_bytes() for p in usb.rglob('*') if p.is_file()})
     print(f'USB: {usb}  zip: {rel}')
+    print('Uninstaller:', uninstaller(usb, ver))
     return usb
+
+
+def write_zip(path, files):
+    import zipfile
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for name, data in sorted(files.items()):
+            info = zipfile.ZipInfo(name)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            exe = name.rsplit('/', 1)[-1] in ('cfwtool', 'cfwsplash', 'cfwdiagd', 'cicfw-app') or name.endswith('.sh')
+            info.external_attr = (0o100755 if exe else 0o100644) << 16
+            z.writestr(info, data)
+
+
+# All that the installer script needs to uninstall (tests/host/test_installer.py runs it with only these).
+UNINSTALL_NEEDS = ('CFW/cfwtool', 'CFW/slots.sh')
+
+
+def uninstaller(usb, ver):
+    """out/CFW-Uninstaller-<version>.zip: extract, insert, done. No file to create by hand."""
+    names = ('copie_scr.sh',) + UNINSTALL_NEEDS + (('CFW/cfwsplash', 'CFW/LVGL-LICENCE.txt') if (usb / 'CFW/cfwsplash').is_file() else ())
+    files = {n: (usb / n).read_bytes() for n in names}
+    files['CFW/uninstall'] = b'Remove CFW.\r\n'
+    files['README.TXT'] = (
+        'CFW uninstaller ' + ver + '\r\n\r\n'
+        'EN: Extract everything to the root of an empty FAT32 USB stick. Insert it when the CIC has fully started.\r\n'
+        'It removes CFW and restarts the CIC. Apps, their data and logs are kept. The logs are copied to CFWLOGS first.\r\n'
+        'To delete them too, create an empty file CFW/uninstall_apps on the stick before you insert it.\r\n'
+        'Android Auto and other plugins are not touched. Report: CFWINSTALL.TXT\r\n\r\n'
+        'ES: Extraer todo en la raiz de un USB FAT32 vacio. Insertarlo con el CIC ya arrancado.\r\n'
+        'Quita CFW y reinicia el CIC. Las apps, sus datos y logs se conservan. Antes copia los logs en CFWLOGS.\r\n'
+        'Para borrarlos tambien, crear un archivo vacio CFW/uninstall_apps en el USB antes de insertarlo.\r\n'
+        'No toca Android Auto ni otros plugins. Informe: CFWINSTALL.TXT\r\n').encode('ascii')
+    path = ROOT / 'out' / f'CFW-Uninstaller-{ver}.zip'
+    write_zip(path, files)
+    return path
 
 
 def check_usb(usb):

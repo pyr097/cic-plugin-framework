@@ -4,6 +4,47 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.4, fork — merged with the original
+
+- The original CFW 0.12.1 to 0.12.4 are merged in, with the app manager, the languages and the settings of this fork.
+- `CFW-Uninstaller-<version>.zip` keeps the apps, their data and logs, as the uninstaller of this fork always did.
+
+## 0.12.4 — diagnosis that comes back by itself
+
+- When the ECUs answered and then only errors or silence arrive, the shared diagnosis service opens its session again after a few
+  requests, and looks for the route again if that is not enough. The values used to stay blank until the CIC was restarted.
+
+## 0.12.3 — engine of the E60 family, menu on 2009 CICs
+
+- The engine ECU is found on cars where another tester than `F7`, `FA` or `F4` reaches it. The search used to end when any body
+  ECU answered, so on the E60 family the engine was reported as not answering.
+- When the engine and the body answer through different testers, the shared diagnosis service keeps one session with each.
+- When the build of the CIC cannot be read from its file, the USB installer takes the one Android Auto found, or tells a newer CIC
+  by its BMW DSP image. Without any sign of a newer one it uses the connector ids that the 2009 CICs need to show the menu entries.
+  `connector.txt` is no longer needed there.
+- `CFWINSTALL.TXT` says why the build could not be read and what the choice was based on.
+
+## 0.12.2 — installer and shared diagnosis
+
+- When the USB installer or the package worker is interrupted while it writes, the flash goes back to read-only.
+- On older HmiMain builds without seventeen free connector ids in a row, the USB installer stops before it changes anything. It
+  used to take ids of another plugin.
+- `CFW-Uninstaller-<version>.zip` removes CFW and its apps: extract it to an empty stick and insert it.
+- `CFW/uninstall` and `CFW/uninstall_apps` also work as a folder or with a `.txt` ending.
+- Uninstalling opens the flash once for all the folders, and the installer also finds a stick that the CIC mounted under another name.
+- An app whose diagnosis service had ended gets its value at the first request, without an error in between.
+- An ECU that keeps asking for more time is left after 30 seconds, so the other apps get their turn.
+- A dynamic block that the ECU refused to define no longer counts as defined: the values of another app cannot be read as own.
+- A change of the date of the CIC no longer holds the diagnosis connection or the log check.
+- From the reviews of [@AdamOnDrive](https://github.com/AdamOnDrive) and, the connector ids, [@Pandza](https://github.com/Pandza).
+
+## 0.12.1 — what an app costs
+
+- With Logging on, the log of an isolated app that is on the screen has a `cpu:` line every 5 s: how busy the CIC is, the kernel,
+  the app and its job, how long the turns of the app took, the RAM of the app and what the CIC has left.
+- The graphics provider no longer writes surfaces, buffers and pixel values to the log on every opening. Failures and the chosen
+  `overlay path:` stay.
+
 ## 0.12.0, fork — app manager and languages
 
 - **Settings > CFW** opens the app manager straight away; BACK from it shows the CFW menu. The state text at the top right

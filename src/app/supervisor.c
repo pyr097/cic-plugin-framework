@@ -655,7 +655,7 @@ static int32_t m_event(void *self, uint32_t kind, uint32_t id, const void *parce
         if (used) push(s, CF_APP_HMI, id, 0, 0);
         break;
     case CICFW_MOD_EV_DATA_UPDATE: {
-        unsigned char b[64];
+        unsigned char b[64] = {0};
         int n = s->host->parcel_bytes(s->host->ctx, parcel, b, sizeof b);
         used = 0;
         if (n <= 0 || id < 230u || id > 243u) break;

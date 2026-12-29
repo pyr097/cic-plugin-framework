@@ -1,6 +1,7 @@
 """Ejecuta el instalador USB real con rutas falsas (USB, HDD, flash, hbuser) y un
 cfwtool compilado en host. mount/df se simulan; sysreboot solo deja constancia."""
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -65,6 +66,7 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('@ABI@', '4')
         script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
         script = script.replace('HMI=/usr/Hmi/bin/HmiMain', 'HMI="%s/HmiMain"' % t.as_posix())
+        script = script.replace('AAPROFILE=/mnt/hbdebug/aap', 'AAPROFILE="%s"' % t.as_posix())
         script = script.replace('MAN=/tmp/cfw_manifest', 'MAN="%s/cfw_manifest"' % t.as_posix())
         script = script.replace('V=/tmp/cfwtool', 'V="%s/cfwtool"' % t.as_posix())
         script = script.replace('WANT="$DIR/.slots"', 'WANT="%s/slots"' % t.as_posix())
@@ -414,13 +416,13 @@ class InstallerTests(unittest.TestCase):
             hmi(build)
             rc, log = self.run_installer()
             self.assertEqual(rc, 0, log)
-            self.assertIn('HMI_BUILD %s CONNECTOR 0' % build.decode(), log)
+            self.assertIn('HMI_BUILD %s (file) CONNECTOR 0' % build.decode(), log)
             self.assertEqual(self.ids(self.flash.parent), [0] * 17)
         for build in (b'B0909-500-0920E', b'B1003-500-0947B'):
             hmi(build)
             rc, log = self.run_installer()
             self.assertEqual(rc, 0, log)
-            self.assertIn('HMI_BUILD %s CONNECTOR 138' % build.decode(), log)
+            self.assertIn('HMI_BUILD %s (file) CONNECTOR 138' % build.decode(), log)
             self.assertEqual(self.ids(self.flash.parent), list(range(138, 155)))
             self.assertEqual(self.ids(self.alt), list(range(138, 155)))
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
@@ -430,14 +432,35 @@ class InstallerTests(unittest.TestCase):
     def test_connector_txt_and_unknown_build(self):
         rc, log = self.run_installer()
         self.assertEqual(rc, 0, log)
-        self.assertIn('HMI_BUILD ? CONNECTOR 0', log)
+        self.assertIn('HMI_BUILD ? (none) CONNECTOR 138', log)
+        self.assertIn('HMI_FILE ', log)
+        self.assertEqual(self.ids(self.flash.parent), list(range(138, 155)))
         (self.usb / 'CFW/connector.txt').write_bytes(b'200\r\n')
         rc, log = self.run_installer()
         self.assertEqual(self.ids(self.flash.parent), list(range(200, 217)))
         (self.usb / 'CFW/connector.txt').write_bytes(b'abc')
         rc, log = self.run_installer()
         self.assertIn('CONNECTOR_IGNORED', log)
-        self.assertEqual(self.ids(self.flash.parent), [0] * 17)
+        self.assertEqual(self.ids(self.flash.parent), list(range(200, 217)))  # the ids it had stay
+
+    def test_build_without_the_hmi_file(self):
+        (self.t / 'HmiMain').write_bytes(b'nothing here')
+        dsp = self.efs / 'DSP/DM642/dvd_dm642.bin'
+        dsp.parent.mkdir(parents=True)
+        profile = self.t / 'hmi_profile.txt'
+        for size, text, line, first in (
+                (2363004, None, '? (dsp_newer) CONNECTOR 0', 0), (2026684, None, '? (none) CONNECTOR 138', 138),
+                (2896756, None, '? (none) CONNECTOR 138', 138), (2363004, 'UNKNOWN x\n', '? (dsp_newer) CONNECTOR 0', 0),
+                (2896756, 'B1107-501-1123L Build 32\n', 'B1107-501-1123L (androidauto) CONNECTOR 0', 0),
+                (2896756, 'B0909-500-0920E Build 84\n', 'B0909-500-0920E (androidauto) CONNECTOR 138', 138)):
+            with open(dsp, 'wb') as f:
+                f.truncate(size)
+            profile.write_text(text, newline='') if text else profile.unlink(missing_ok=True)
+            rc, log = self.run_installer()
+            self.assertEqual(rc, 0, log)
+            self.assertIn('HMI_BUILD ' + line, log)
+            self.assertEqual(self.ids(self.flash.parent)[0], first)
+        self.assertIn('no build in 12 bytes', log)
 
     def plugin(self, name, ident, base=None, file=None):
         folder = (base or self.flash.parent) / name
@@ -479,15 +502,28 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(first, 141, log)
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
 
+    def fill_connector_ids(self):
+        for i in range(138, 255, 16):
+            self.plugin('P%d' % i, i)
+
+    def files(self):
+        return {p: p.read_bytes() for root in (self.hdd, self.efs, self.t / 'hbuser') for p in root.rglob('*') if p.is_file()}
+
     def test_connector_ids_with_a_profile_plugin_and_no_free_range(self):
         self.plugin('Hdd', 154, self.alt)
         first, log = self.install_2009()
         self.assertEqual(first, 155, log)
-        for i in range(138, 255, 16):
-            self.plugin('P%d' % i, i)
-        first, log = self.install_2009()
-        self.assertEqual(first, 138, log)
+        self.fill_connector_ids()
+        (self.usb / 'CFW/runtime.so').write_bytes(b'rt2')
+        (self.usb / 'CFW/CFW.so').write_bytes(b'so2')
+        before = self.files()
+        (self.t / 'mount.log').unlink()
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 86, log)
         self.assertIn('CONNECTOR_NO_FREE_RANGE', log)
+        self.assertNotIn('INSTALLED_REBOOTING', log)
+        self.assertEqual(self.files(), before)
+        self.assertFalse((self.t / 'mount.log').exists())
 
     def test_connector_txt_wins_and_newer_builds_only_list(self):
         self.plugin('CarPlay', 137)
@@ -500,7 +536,7 @@ class InstallerTests(unittest.TestCase):
         (self.t / 'HmiMain').write_bytes(b'\0B1107-501-1123L Build 84 - Rev')
         rc, log = self.run_installer()
         self.assertIn('PLUGIN_ID 137 CarPlay', log)
-        self.assertIn('HMI_BUILD B1107-501-1123L CONNECTOR 0', log)
+        self.assertIn('HMI_BUILD B1107-501-1123L (file) CONNECTOR 0', log)
         self.assertEqual(self.ids(self.flash.parent), [0] * 17)
 
     def test_slots_skipped_when_flash_full(self):
@@ -673,6 +709,85 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('p ERR ERROR 87', slog)
         self.assertIn('restore', slog)
         self.assertIn('SPLASH_RESTORED', (self.usb / 'CFWINSTALL.TXT').read_text())
+
+    def test_interrupted_worker_closes_the_flash(self):
+        script, app = self.prepare_worker()
+        (self.flash.parent / 'R00/R00.manifest').chmod(0o666)
+        shutil.rmtree(self.flash.parent / 'R00')
+        slots = self.hdd / 'menu/slots.sh'
+        text = slots.read_text()
+        self.assertEqual(text.count('\n  OK=1\n'), 1)
+        slots.write_text(text.replace('\n  OK=1\n', '\n  exit 143\n'), newline='\n')
+        (self.t / 'mount.log').unlink()
+        r = subprocess.run([BASH, script.as_posix(), 'install', app.as_posix(), 'demo', '1'], cwd=self.hdd)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.mounts(), ['-uw', '-ur'])
+        self.assertFalse((self.hdd / 'pkg.lock').exists())
+
+    def mounts(self):
+        return [line.split()[1] for line in (self.t / 'mount.log').read_text().splitlines()]
+
+    def test_uninstall_asked_with_a_folder_or_txt(self):
+        self.run_installer()
+        (self.hdd / 'apps/x').mkdir(parents=True)
+        (self.usb / 'CFW/uninstall').mkdir()
+        (self.usb / 'CFW/uninstall_apps.txt').write_text('')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertFalse(self.hdd.exists())
+
+    def test_uninstaller_stick(self):
+        self.run_installer()
+        (self.hdd / 'apps/x').mkdir(parents=True)
+        other = self.flash.parent / 'AAPlugin'
+        other.mkdir()
+        (other / 'AAPlugin.so').write_bytes(b'aa')
+        build = (ROOT / 'tools/build.py').read_text(encoding='utf-8')
+        needs = eval(re.search(r'^UNINSTALL_NEEDS = (.+)$', build, re.M).group(1))
+        for p in (self.usb / 'CFW').iterdir():
+            if 'CFW/' + p.name not in needs:
+                p.unlink()
+        for name in ('uninstall', 'uninstall_apps'):
+            (self.usb / 'CFW' / name).write_text('x')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('UNINSTALLED_REBOOTING', log)
+        self.assertNotIn('FAIL', log)
+        self.assertFalse(self.flash.exists())
+        self.assertFalse(self.hdd.exists())
+        self.assertEqual([p.name for p in self.flash.parent.iterdir()], ['AAPlugin'])
+        rc, log = self.run_installer()                      # the stick inserted again
+        self.assertEqual(rc, 0, log)
+        self.assertIn('NOTHING_TO_UNINSTALL', log)
+
+    def test_uninstall_opens_the_flash_once(self):
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        (self.t / 'mount.log').unlink()
+        (self.usb / 'CFW/uninstall').write_text('')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('FLASH_REMOVED', log)
+        self.assertIn('SLOT_REMOVED R15', log)
+        self.assertEqual(self.mounts(), ['-uw', '-ur'])
+
+    def test_interrupted_while_the_flash_is_open(self):
+        text = self.script.read_text()
+        cut = 'mkdir -p "$TARGET" || OK=0'
+        self.assertEqual(text.count(cut), 1)
+        self.script.write_text(text.replace(cut, 'kill -TERM $$; ' + cut), newline='\n')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 143, log)
+        self.assertIn('FLASH_CLOSED', log)
+        self.assertEqual(self.mounts(), ['-uw', '-ur'])
+
+    def test_stick_with_another_number(self):
+        text = self.script.read_text()
+        text = text.replace('USB="%s"' % self.usb.as_posix(), 'USB="%s/none"' % self.t.as_posix(), 1)
+        self.script.write_text(text.replace('/fs/usb1', '"%s"' % self.usb.as_posix(), 1), newline='\n')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('PLUGIN_INSTALLED', log)
 
     def test_no_payload_does_nothing(self):
         shutil.rmtree(self.usb / 'CFW')

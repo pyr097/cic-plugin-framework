@@ -9,8 +9,15 @@ inst() {
  echo "INSTALLED $2"; CHANGED=1
 }
 
-rw() { mount -uw "$EFS" || mount -u -w /dev/fs0p3 "$EFS"; }
-ro() { flush; mount -ur "$EFS" || mount -u -r /dev/fs0p3 "$EFS" || return 1; flush; }
+# EFS_RW=1 while the flash is writable: whoever is interrupted has to close it (flash_end).
+EFS_RW=0
+rw() { EFS_RW=1; mount -uw "$EFS" || mount -u -w /dev/fs0p3 "$EFS" || { EFS_RW=0; return 1; }; }
+ro() { flush; mount -ur "$EFS" || mount -u -r /dev/fs0p3 "$EFS" || return 1; EFS_RW=0; flush; }
+flash_end() {
+ if [ "$EFS_RW" = 1 ]; then
+  if ro; then echo FLASH_CLOSED; else echo REMOUNT_RO_FAIL; fi
+ fi
+}
 
 # efs_free: FREE = KiB libres en la flash (vacío si df no se puede leer).
 efs_free() {

@@ -67,13 +67,30 @@ app entries seventeen free ids in a row, from 138 on. On the other builds the id
 |---|---|
 | `PLUGIN_ID 137 CarPlay` | an installed plugin and its id |
 | `CONNECTOR_IN_USE 140 Other` | that plugin has an id of CFW: CFW moves to other ids |
-| `CONNECTOR_NO_FREE_RANGE` | there are not seventeen free ids in a row; CFW uses 138 |
+| `CONNECTOR_NO_FREE_RANGE` | there are not seventeen free ids in a row: the installer stops and leaves the CIC as it was |
 | `CONNECTOR_CLASH 137 CarPlay` | the id in `CFW/connector.txt` reaches one of another plugin; CFW uses it as you asked |
-| `HMI_BUILD B0909-500-0920E CONNECTOR 138` | the build of the CIC and the id of CFW |
+| `HMI_BUILD B0909-500-0920E (file) CONNECTOR 138` | the build of the CIC, where it came from and the id of CFW |
+| `HMI_BUILD ? (dsp_newer) CONNECTOR 0` | build not readable; the DSP image is the one of a newer CIC |
+| `HMI_BUILD ? (none) CONNECTOR 138` | build not readable and nothing tells a newer CIC: ids of the 2009 ones, which the others also take |
 
 If you install another plugin after CFW, insert the CFW stick again so that the ids are compared again. Do not edit the manifests.
 
+## Uninstalling
+
+To remove one app: **Settings > CFW > Install and manage apps**, choose the app, then **Options > Remove**.
+
+To remove CFW:
+
+1. Extract `CFW-Uninstaller-<version>.zip` to the root of an empty FAT32 stick. It works with any installed version of CFW.
+2. The apps, their data and logs are kept. To delete them too, create an empty file `CFW/uninstall_apps` on the stick.
+3. Insert the stick when the CIC has fully started. It saves the logs to `CFWLOGS/`, removes CFW and restarts the CIC.
+
+Android Auto and other plugins are not touched. `CFWINSTALL.TXT` ends with `UNINSTALLED_REBOOTING`.
+
 ## Files on the stick that change what the installer does
+
+Add them to a stick that holds the whole CFW ZIP: the installer on the stick is what reads them. An empty folder or a `.txt` file
+with the same name works too for the two uninstall files.
 
 | File | Effect |
 |---|---|

@@ -374,7 +374,7 @@ static void add_note(char *note, unsigned size, const char *format, ...)
 
 /* First target that answers anything to an identification request, or -1.
  * Silence keeps the session open; an I/O or MOST error ends the probe. */
-static int probe_route(CicFwMoip *m)
+static int probe_route(CicFwMoip *m, int engine_only)
 {
     static const struct { Byte target, size, req[3]; } probe[] = {
         {0x12, 2, {0x1a, 0x80, 0}}, {0x12, 3, {0x22, 0xf1, 0x50}},
@@ -382,7 +382,7 @@ static int probe_route(CicFwMoip *m)
         {0x10, 3, {0x22, 0xf1, 0x50}}};
     static CicFwDiagFrame f;                       /* 0.5 KiB: keep it off small stacks */
     unsigned i, guard;
-    for (i = 0; i < sizeof probe / sizeof probe[0]; i++) {
+    for (i = 0; i < (engine_only ? 2u : sizeof probe / sizeof probe[0]); i++) {
         cicfw_u32 deadline;
         if (cicfw_moip_send(m, probe[i].target, m->tester, probe[i].req, probe[i].size,
                             cicfw_clock_ms() + 1000u)) return -1;
@@ -407,16 +407,46 @@ int cicfw_moip_open_auto(CicFwMoip *m, unsigned port, unsigned *route, unsigned 
 int cicfw_moip_open_prefer(CicFwMoip *m, unsigned port, unsigned prefer, unsigned *route,
                            unsigned each_ms, char *note, unsigned note_size)
 {
+    CicFwMoipRoutes r;
+    int rc;
+    memset(&r, 0, sizeof r);
+    r.main = *route;
+    rc = cicfw_moip_open_routes(m, port, prefer, &r, each_ms, note, note_size);
+    *route = r.main;
+    return rc;
+}
+
+/* A body ECU answered but not the engine: F2 goes next, and the twin of F7 or FA, which reaches the
+ * same ECUs, is left out. Returns the new number of candidates. */
+static unsigned engine_next(Byte *candidate, unsigned n, unsigned at)
+{
+    unsigned i, twin = candidate[at] == 0xfau ? CICFW_DIAG_TESTER : candidate[at] == CICFW_DIAG_TESTER ? 0xfau : 0u;
+    for (i = at + 1u; twin && i < n; i++)
+        if (candidate[i] == twin) { memmove(candidate + i, candidate + i + 1, n - i - 1u); n--; break; }
+    for (i = at + 1u; i < n; i++)
+        if (candidate[i] == 0xf2u) {
+            memmove(candidate + at + 2, candidate + at + 1, i - at - 1u);
+            candidate[at + 1u] = 0xf2u;
+            break;
+        }
+    return n;
+}
+
+int cicfw_moip_open_routes(CicFwMoip *m, unsigned port, unsigned prefer, CicFwMoipRoutes *routes,
+                           unsigned each_ms, char *note, unsigned note_size)
+{
     Byte candidate[12] = {CICFW_DIAG_TESTER, 0xfa, 0xf4};
     unsigned n = 3, i, j, best = 0, usable = 0, listed = 0;
     int first = 0, swapped = 0;
     if (note && note_size) note[0] = 0;
     if (prefer == 0xfau) { candidate[0] = 0xfa; candidate[1] = CICFW_DIAG_TESTER; }
-    if (*route) {
-        int rc = open_session(m, port, *route, 0, cicfw_clock_ms() + each_ms);
-        if (rc) add_note(note, note_size, "tester %02X open=%d net=%d", *route, rc, m->network);
+    if (routes->main) {
+        int rc = open_session(m, port, routes->main, 0, cicfw_clock_ms() + each_ms);
+        if (rc) add_note(note, note_size, "tester %02X open=%d net=%d", routes->main, rc, m->network);
         return rc;
     }
+    routes->other = 0;
+    routes->engine = 0;
     for (i = 0; i < n; i++) {
         int rc = open_session(m, port, candidate[i], 0, cicfw_clock_ms() + each_ms), reply = -1;
         if (m->snapshot && !listed) {
@@ -433,7 +463,10 @@ int cicfw_moip_open_prefer(CicFwMoip *m, unsigned port, unsigned prefer, unsigne
         if (rc) {
             add_note(note, note_size, "; %02X open=%d net=%d", candidate[i], rc, m->network);
             if (!first) first = rc;
-            if (!m->snapshot || m->network != 1) return first;  /* service problem, not a route one */
+            if (!m->snapshot || m->network != 1) {              /* service problem, not a route one */
+                if (!best) return first;
+                break;
+            }
             continue;
         }
         if (!i && !swapped && !m->listed && (m->models[candidate[1] >> 3] & (1u << (candidate[1] & 7u)))) {
@@ -446,40 +479,52 @@ int cicfw_moip_open_prefer(CicFwMoip *m, unsigned port, unsigned prefer, unsigne
             continue;
         }
         if (!usable) usable = candidate[i];
-        reply = probe_route(m);
+        reply = probe_route(m, best != 0);
         if (reply < 0) add_note(note, note_size, "; %02X silent err=%02X", candidate[i], m->most_error);
         else add_note(note, note_size, "; %02X reply=%02X", candidate[i], (unsigned)reply);
-        if (reply == 0x12 || (reply >= 0 && i < 2u)) {
-            *route = candidate[i];
+        if (reply == 0x12) {
+            routes->main = candidate[i];
+            routes->other = best;
+            routes->engine = 1;
             return 0;
         }
-        if (reply >= 0 && !best) best = candidate[i];
+        if (reply >= 0 && !best) {
+            best = candidate[i];
+            n = engine_next(candidate, n, i);
+        }
         cicfw_moip_close(m);
     }
-    if (best) *route = best;
+    if (best) routes->main = best;
     else if (!(best = usable)) return first ? first : -1;
     return open_session(m, port, best, 0, cicfw_clock_ms() + each_ms);
 }
+
+#define PENDING_MAX_MS 30000u /* an ECU that keeps asking for time (7F xx 78) is left after this */
 
 int cicfw_diag_query(CicFwMoip *m, unsigned target, const unsigned char *req, unsigned n,
                      CicFwDiagFrame *reply, unsigned *nrc,
                      unsigned response_ms, unsigned pending_ms)
 {
-    cicfw_u32 deadline;
+    cicfw_u32 deadline, sent;
     unsigned guard;
     if (nrc) *nrc = 0;
     if (!request_ok(req, n)) return -1;
     if (m->sock < 0 && cicfw_moip_open_as(m, 0, m->tester ? m->tester : CICFW_DIAG_TESTER,
                                           cicfw_clock_ms() + 8000u)) return -1;
     if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto fail;
-    deadline = cicfw_clock_ms() + response_ms;
+    sent = cicfw_clock_ms();
+    deadline = sent + response_ms;
     for (guard = 0; guard < 256u; guard++) {
         int r = cicfw_moip_receive(m, reply, deadline);
         if (r == 0) { cicfw_moip_close(m); return 2; }
         if (r < 0) goto fail;
         if (reply->source != target || reply->target != m->tester) continue;
         if (reply->size == 3 && reply->bytes[0] == 0x7f && reply->bytes[1] == req[0]) {
-            if (reply->bytes[2] == 0x78) { deadline = cicfw_clock_ms() + pending_ms; continue; }
+            if (reply->bytes[2] == 0x78) {
+                if (cicfw_clock_ms() - sent >= PENDING_MAX_MS) { cicfw_moip_close(m); return 2; }
+                deadline = cicfw_clock_ms() + pending_ms;
+                continue;
+            }
             if (nrc) *nrc = reply->bytes[2];
             return 1;
         }
@@ -494,7 +539,7 @@ int cicfw_diag_collect(CicFwMoip *m, unsigned target, const unsigned char *req, 
                        CicFwDiagFrame *frames, unsigned max,
                        unsigned response_ms, unsigned idle_ms)
 {
-    cicfw_u32 deadline;
+    cicfw_u32 deadline, sent;
     unsigned count = 0, guard;
     if (!m || !frames || !max || !request_ok(req, n)) return -1;
     if (m->sock < 0) {
@@ -502,7 +547,8 @@ int cicfw_diag_collect(CicFwMoip *m, unsigned target, const unsigned char *req, 
                                cicfw_clock_ms() + 8000u)) return -1;
     }
     if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto fail;
-    deadline = cicfw_clock_ms() + response_ms;
+    sent = cicfw_clock_ms();
+    deadline = sent + response_ms;
     for (guard = 0; guard < 1024u && count < max; guard++) {
         CicFwDiagFrame f;
         int r = cicfw_moip_receive(m, &f, deadline);
@@ -511,7 +557,11 @@ int cicfw_diag_collect(CicFwMoip *m, unsigned target, const unsigned char *req, 
         if (r < 0) goto fail;
         if (f.target != m->tester || !f.size) continue;
         if (f.size == 3 && f.bytes[0] == 0x7f && f.bytes[1] == req[0]) {
-            if (f.bytes[2] == 0x78) { deadline = cicfw_clock_ms() + 5000u; continue; }
+            if (f.bytes[2] == 0x78) {
+                if (cicfw_clock_ms() - sent >= PENDING_MAX_MS) break;
+                deadline = cicfw_clock_ms() + 5000u;
+                continue;
+            }
         } else if (f.bytes[0] != (unsigned char)(req[0] + 0x40)) {
             continue;
         }

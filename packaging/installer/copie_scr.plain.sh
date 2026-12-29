@@ -26,6 +26,10 @@ PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:
 export PATH
 umask 022
 USB=/fs/usb0
+# Algunas unidades montan el USB en otro sitio: vale la carpeta de este script.
+for U in "${0%/*}" "$USB" /fs/usb1 /fs/usb2 /mnt/usb0 /mnt/usb1 /fs/umass0 /fs/umass1 /mnt/umass*; do
+ if [ -d "$U/CFW" ]; then USB=$U; break; fi
+done
 PAY="$USB/CFW"
 LOG="$USB/CFWINSTALL.TXT"
 DIR=/mnt/hbdebug/cicfw
@@ -34,6 +38,7 @@ PLUG=$EFS/Hmi/data/ro/Plugins
 TARGET="$PLUG/CFW"
 HBUSER=/mnt/hbuser
 HMI=/usr/Hmi/bin/HmiMain
+AAPROFILE=/mnt/hbdebug/aap/hmi_profile.txt
 MAN=/tmp/cfw_manifest
 V=/tmp/cfwtool
 PROG=/tmp/cfw_progress
@@ -120,8 +125,21 @@ splash_end() {
  rm -f "$PROG"
  SPLPID=
 }
-# Cualquier salida con error se muestra en pantalla.
-trap 'RC=$?; if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - VER / SEE CFWINSTALL.TXT"; fi; splash_end; flush' EXIT
+# Cualquier salida con error se muestra en pantalla. Una interrupción con la flash abierta la
+# deja otra vez en solo lectura (flash_end, de slots.sh).
+EFS_RW=0
+finish() {
+ RC=$?
+ trap '' HUP INT TERM
+ if [ "$EFS_RW" = 1 ]; then flash_end; fi
+ if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - VER / SEE CFWINSTALL.TXT"; fi
+ splash_end
+ flush
+}
+trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 date 2>/dev/null
 prog "2 INICIANDO / STARTING"
 rm -f "$SPLOWN"
@@ -178,23 +196,28 @@ if [ -f "$PAY/clean_space" ]; then
 fi
 
 # ---- 3. desinstalar ----
-if [ -f "$PAY/uninstall" ]; then
+# A folder or a .txt (Windows hides the ending) asks for the same.
+asked() { [ -e "$PAY/$1" ] || [ -e "$PAY/$1.txt" ]; }
+if asked uninstall; then
  echo "UNINSTALL"
  prog "30 DESINSTALANDO / UNINSTALLING"
- if [ -d "$TARGET" ]; then
-  backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
-  rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }
-  rm -f "$TARGET"/CFW.* "$TARGET"/.CFW.*.new && "$V" rmdir "$TARGET" && echo "FLASH_REMOVED" || echo "FLASH_REMOVE_FAILED"
-  ro
+ INFLASH=0
+ for R in CFW $SLOTS; do
+  if [ -d "$PLUG/$R" ]; then INFLASH=1; fi
+ done
+ if [ "$INFLASH" = 1 ]; then
+  if [ -d "$TARGET" ]; then backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }; fi
+  rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }   # una sola vez para todas las carpetas
+  if [ -d "$TARGET" ]; then
+   rm -f "$TARGET"/CFW.* "$TARGET"/.CFW.*.new && "$V" rmdir "$TARGET" && echo "FLASH_REMOVED" || echo "FLASH_REMOVE_FAILED"
+  fi
+  for R in $SLOTS; do
+   [ -d "$PLUG/$R" ] || continue
+   rm -f "$PLUG/$R"/* && "$V" rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || echo "SLOT_REMOVE_FAILED $R"
+  done
+  ro || echo REMOUNT_RO_FAIL
   CHANGED=1
  fi
- for R in $SLOTS; do
-  [ -d "$PLUG/$R" ] || continue
-  rw || { echo REMOUNT_RW_FAIL; break; }
-  rm -f "$PLUG/$R"/* && "$V" rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || echo "SLOT_REMOVE_FAILED $R"
-  ro
-  CHANGED=1
- done
  for ALT in "$HBUSER"/*/ro/Plugins; do
   for R in CFW $SLOTS; do
    [ -d "$ALT/$R" ] || continue
@@ -205,7 +228,7 @@ if [ -f "$PAY/uninstall" ]; then
  if [ -d "$DIR" ]; then
   rm -rf "$DIR/menu"
   rm -f "$DIR/runtime.so" "$DIR/cfwdiagd" "$DIR/cicfw-app" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/libcicfw-ui.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" "$DIR/routes.ini" "$DIR/language" && echo "RUNTIME_REMOVED"
-  if [ -f "$PAY/uninstall_apps" ]; then
+  if asked uninstall_apps; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
   else
    echo "APPS_KEPT $DIR/apps (CFW/uninstall_apps para borrarlas)"
@@ -220,6 +243,52 @@ if [ -f "$PAY/uninstall" ]; then
  fi
  exit 0
 fi
+
+# ---- 2. id de conector: antes de escribir nada en el CIC ----
+# Connector id of the manifests. HmiMain gives an app with id 0 a free one from B1009 on; the 2009
+# builds up to B1008 load it but leave it out of the menus ("Application had no valid id."). There
+# CFW takes 138 and R00..R15 the next ones, or the first free ids after 138 when another plugin has one
+# of those: every app needs its own. The ids of an earlier installation stay while they are free.
+# CFW/connector.txt with a number on the stick sets another first id (0 = automatic).
+CONN=0
+CMODE=auto
+BUILD=$("$V" hmibuild "$HMI" 2>>"$LOG")
+# In the cars the file did not give the build (HMI_BUILD ? in the reports of 0.12.0). Then: the profile
+# that Android Auto found in the running HmiMain, else the size of BMW's DSP image, which another plugin
+# may hide behind its own. Without any sign of a newer build an id of its own is the safe choice: the
+# newer ones take it too (CarPlay has 137 on all of them).
+SRC=file
+case "$BUILD" in
+ B[01][0-9][0-9][0-9]-*) ;;
+ *)
+  SRC=none; BUILD=
+  if [ -f "$AAPROFILE" ]; then
+   read BUILD < "$AAPROFILE"; BUILD=${BUILD%% *}
+   case "$BUILD" in B[01][0-9][0-9][0-9]-*) SRC=androidauto;; *) BUILD=;; esac
+  fi
+  if [ -z "$BUILD" ]; then
+   DSPSIZE=$("$V" size "$EFS/DSP/DM642/dvd_dm642.bin" 2>/dev/null)
+   echo "DSP_IMAGE ${DSPSIZE:-?}"
+   # A list of tests, not a case inside $( ): the ksh of the CIC cannot parse that.
+   case "$DSPSIZE" in 2363004|2356132|2362340|2362232|3112420|3448740) SRC=dsp_newer;; esac
+  fi;;
+esac
+case "$SRC:$BUILD" in
+ *:B0909-500-*|*:B091[0-2]-500-*|*:B100[1-8]-500-*|none:) CONN=138;;
+esac
+if [ -f "$PAY/connector.txt" ]; then
+ CN=; read CN < "$PAY/connector.txt"
+ CN=${CN%%[!0-9]*}
+ if [ -n "$CN" ]; then CONN=$CN; CMODE=force; else echo "CONNECTOR_IGNORED (digits only)"; fi
+fi
+KEEP=0
+[ -f "$DIR/menu/connector" ] && read KEEP < "$DIR/menu/connector"
+case "$KEEP" in ''|*[!0-9]*) KEEP=0;; esac
+N=1; for R in $SLOTS; do N=$((N + 1)); done
+"$V" connector "$MAN.id" "$CMODE" "$CONN" "$KEEP" "$N" "$PLUG" "$HBUSER"/*/ro/Plugins || { echo CONNECTOR_FAILED; flush; exit 86; }
+CONN=0; read CONN < "$MAN.id"; rm -f "$MAN.id"
+echo "HMI_BUILD ${BUILD:-?} ($SRC) CONNECTOR $CONN"
+"$V" setid "$PAY/CFW.manifest" "$MAN" "$CONN" || { echo CONNECTOR_FAILED; flush; exit 86; }
 
 # ---- 2a. HDD ----
 prog "20 INSTALANDO RUNTIME / INSTALLING RUNTIME"
@@ -240,30 +309,6 @@ inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
 
 # ---- 2b. flash ----
 prog "50 INSTALANDO PLUGIN CFW / INSTALLING CFW PLUGIN"
-# Connector id of the manifests. HmiMain gives an app with id 0 a free one from B1009 on; the 2009
-# builds up to B1008 load it but leave it out of the menus ("Application had no valid id."). There
-# CFW takes 138 and R00..R15 the next ones, or the first free ids after 138 when another plugin has one
-# of those: every app needs its own. The ids of an earlier installation stay while they are free.
-# CFW/connector.txt with a number on the stick sets another first id (0 = automatic).
-CONN=0
-CMODE=auto
-BUILD=$("$V" hmibuild "$HMI" 2>/dev/null)
-case "$BUILD" in
- B0909-500-*|B091[0-2]-500-*|B100[1-8]-500-*) CONN=138;;
-esac
-if [ -f "$PAY/connector.txt" ]; then
- CN=; read CN < "$PAY/connector.txt"
- CN=${CN%%[!0-9]*}
- if [ -n "$CN" ]; then CONN=$CN; CMODE=force; else echo "CONNECTOR_IGNORED (digits only)"; fi
-fi
-KEEP=0
-[ -f "$DIR/menu/connector" ] && read KEEP < "$DIR/menu/connector"
-case "$KEEP" in ''|*[!0-9]*) KEEP=0;; esac
-N=1; for R in $SLOTS; do N=$((N + 1)); done
-"$V" connector "$MAN.id" "$CMODE" "$CONN" "$KEEP" "$N" "$PLUG" "$HBUSER"/*/ro/Plugins || { echo CONNECTOR_FAILED; flush; exit 86; }
-CONN=0; read CONN < "$MAN.id"; rm -f "$MAN.id"
-echo "HMI_BUILD ${BUILD:-?} CONNECTOR $CONN"
-"$V" setid "$PAY/CFW.manifest" "$MAN" "$CONN" || { echo CONNECTOR_FAILED; flush; exit 86; }
 src() { case "$1" in manifest) echo "$MAN";; *) echo "$PAY/CFW.$1";; esac; }
 PCHG=0
 for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$(src $S)" || PCHG=1; done
@@ -290,7 +335,7 @@ if [ "$PCHG" = 1 ]; then
   done
  fi
  rm -f "$TARGET"/.CFW.*.new
- ro
+ ro || echo REMOUNT_RO_FAIL
  if [ "$OK" != 1 ]; then echo "PLUGIN_WRITE_FAILED (ver CFWBACKUP)"; ls -l "$TARGET"; flush; exit 86; fi
  echo PLUGIN_INSTALLED; CHANGED=1
 else

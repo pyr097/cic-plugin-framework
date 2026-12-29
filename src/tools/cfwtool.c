@@ -9,6 +9,7 @@
  *   cfwtool connector OUT auto|force FIRST KEEP COUNT DIR... -> lists the connector id of every
  *       plugin in DIR that is not of CFW and writes to OUT the first of COUNT free ids in a row
  *   cfwtool hmibuild FILE  -> escribe el build de HmiMain, p. ej. B0909-500-0920E
+ *   cfwtool size FILE      -> bytes
  * C89, sin dependencias fuera de libc.
  */
 #include <stdio.h>
@@ -246,7 +247,7 @@ static int connector(int argc, char **argv)
                 ;
             if (id + count - 1 > LAST_ID) {
                 printf("CONNECTOR_NO_FREE_RANGE\n");
-                id = first;
+                return 1; /* two apps with one id: the installer stops before it writes anything */
             }
         }
     }
@@ -275,10 +276,14 @@ static int hmibuild(const char *path)
     enum { LEN = 22 };
     static char buf[65536 + LEN];
     size_t keep = 0, n, i;
+    unsigned long total = 0;
     FILE *f = fopen(path, "rb");
-    if (!f)
+    if (!f) {
+        fprintf(stderr, "HMI_FILE %s: %s\n", path, strerror(errno));
         return 1;
+    }
     while ((n = fread(buf + keep, 1, 65536, f)) > 0) {
+        total += (unsigned long)n;
         n += keep;
         for (i = 0; i + LEN <= n; ++i)
             if (buf[i] == 'B' && is_build(buf + i)) {
@@ -289,6 +294,7 @@ static int hmibuild(const char *path)
         keep = n < LEN - 1 ? n : LEN - 1;
         memmove(buf, buf + n - keep, keep);
     }
+    fprintf(stderr, "HMI_FILE %s: no build in %lu bytes%s\n", path, total, ferror(f) ? ", read error" : "");
     fclose(f);
     return 1;
 }
@@ -309,6 +315,12 @@ int main(int argc, char **argv)
                 argv[a][n - 1] = 0;
         }
         return tmpl(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    }
+    if (argc == 3 && !strcmp(argv[1], "size")) {
+        struct stat st;
+        if (stat(argv[2], &st)) return 1;
+        printf("%lu\n", (unsigned long)st.st_size);
+        return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "rmdir")) {
         if (rmdir(argv[2]) == 0) return 0;
@@ -336,6 +348,6 @@ int main(int argc, char **argv)
         return 0;
 #endif
     }
-    fprintf(stderr, "uso: cfwtool rmdir DIR | verify A B | sysreboot | tmpl IN OUT MENU TITLE NAME | setid IN OUT N | hmibuild FILE\n");
+    fprintf(stderr, "uso: cfwtool rmdir DIR | verify A B | sysreboot | tmpl IN OUT MENU TITLE NAME | setid IN OUT N | hmibuild FILE | size FILE\n");
     return 2;
 }

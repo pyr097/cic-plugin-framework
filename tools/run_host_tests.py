@@ -54,7 +54,7 @@ def main() -> int:
         if name in ("test_moip_diag", "moipq"):
             extra = ["-std=gnu99"] if os.name != "nt" else []
         if name in ("cfwdiagd", "diagc_tool"):
-            extra = ["-std=gnu99"]
+            extra = ["-std=gnu99", "-DSTALL_MS=1500u"]
             libs = ["-lws2_32", "-static"] if os.name == "nt" else ["-lpthread"]
         if name == "test_autoguard":
             extra = ["-std=gnu99"]
@@ -74,6 +74,8 @@ def main() -> int:
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_moip_fake.py')]) != 0:
         rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_diagd.py')]) != 0:
+        rc = 1
+    if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_diagd_routes.py')]) != 0:
         rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_tools.py')]) != 0:
         rc = 1

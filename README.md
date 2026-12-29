@@ -12,7 +12,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.0. Compared with the original:
+0.12.4. Compared with the original:
 
 **Look**
 
@@ -32,13 +32,14 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - An app can be **disabled** without removing it.
 - **Copy logs to USB** from the manager.
 - **Information** page: version, free space, apps installed and running, and apps closed by an error.
+- The uninstaller stick keeps your apps, their data and logs, unless you add `CFW/uninstall_apps` to it.
 
 **Removed**
 
 - The manager has no Open button: apps open from their own BMW menu entry. The BMW list, still available, has one.
 
 The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
-made for CFW 0.12.0 need no changes. This fork has been tested on a PC only, not yet in a car.
+made for CFW 0.12.0 need no changes. The changes of 0.12.4 and of this merge have been tested on a PC only, not yet in a car.
 
 ## Highlights
 
@@ -106,7 +107,7 @@ at the same time: CFW shares one diagnosis connection between them.
 4. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
    Add, update or remove apps later in **Settings > CFW**.
 
-5. Updating from CFW 0.12.0, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
+5. Updating from CFW 0.12.x, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
    that version back.
 
 Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-cfw.md)

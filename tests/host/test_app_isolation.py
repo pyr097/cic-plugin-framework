@@ -31,7 +31,7 @@ class IsolationTests(unittest.TestCase):
             flags = ['gcc', '-g', '-O1', '-std=gnu99', '-DLV_CONF_INCLUDE_SIMPLE', '-I' + str(SDK / 'include'),
                      '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src'), '-I' + str(LVGL)]
             strict = ['-Wall', '-Wextra', '-Werror']
-            paths = ['-DCF_LOG_ROOT="%s/logs"' % t, '-DCF_LOG_MAX=4000L', '-DCF_APP_DATA_ROOT="%s/data"' % t, '-DCF_APP_GFX_LIBRARY="%s/gfx.so"' % t]
+            paths = ['-DCF_LOG_ROOT="%s/logs"' % t, '-DCF_LOG_MAX=4000L', '-DCF_APP_PERF_MS=300u', '-DCF_APP_DATA_ROOT="%s/data"' % t, '-DCF_APP_GFX_LIBRARY="%s/gfx.so"' % t]
             # LVGL takes most of the time and does not change: keep the archive.
             contract = (SDK / 'include/cicfw/lvgl_config.h').read_bytes()
             archive = ROOT / 'out/host' / ('lvgl-linux-%s.a' % hashlib.sha256(contract + repr(flags).encode()).hexdigest()[:12])
@@ -74,6 +74,8 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(events.count('restore'), 1, 'only the process killed on screen needs a restore')
             self.assertEqual(events.count('open'), events.count('close') + 1)
             self.assertNotIn('BAD', events)
+            told = ''.join(p.read_text(errors='replace') for p in (t / 'logs').rglob('plugin.log*'))
+            self.assertRegex(told, r'cpu: app \d+\.\d% \(its job \d+\.\d%\); \d+ turns, \d+ ms each, longest \d+ ms; ram: app [1-9]\d* KB')
 
 
 if __name__ == '__main__':
