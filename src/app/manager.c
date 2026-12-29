@@ -304,8 +304,8 @@ static void draw(void)
     label(s, info ? t(T_INFO) : detail >= 0 ? items[detail].name : t(T_INSTALLED + (unsigned)tab), 24, 10, W / 2,
           &lv_font_montserrat_20, CAPTION, LV_TEXT_ALIGN_LEFT);
     label(s, t(state & BUSY ? T_WORKING : state & COPIED ? T_COPIED : state & NOT_COPIED ? T_NOT_COPIED :
-               state & PENDING ? T_PENDING : T_READY), W - 316, 13, 300,
-          &lv_font_montserrat_14, TEXT, LV_TEXT_ALIGN_RIGHT);
+               state & PENDING ? T_PENDING : T_READY), W - 316, 12, 300,
+          &cf_font_16, TEXT, LV_TEXT_ALIGN_RIGHT);
     if (info) draw_info();
     else if (detail >= 0) draw_detail();
     else draw_list();

@@ -9,6 +9,9 @@ CFW adds one entry to the CIC settings and one entry per installed app in the BM
 
 ## Settings > CFW
 
+Choosing **CFW** opens the [app manager](#app-manager) straight away. BACK from the manager shows the CFW menu below, and BACK
+again returns to the CIC settings.
+
 | Screen | Rows | On press |
 |---|---|---|
 | CFW | `Install and manage apps`, `Logging: On/Off`, `Language: ...`, `Restart CIC (apply changes)` when a change needs it (see [below](#when-a-restart-is-needed)) | open the manager; toggle logging; next language; restart (asks for a second press) |
@@ -38,7 +41,7 @@ A stick with CFW and apps needs no menu: the [USB installer](install.md#app-upda
 
 1. Copy the app folder to `plugins/<id>/` on a USB stick (an app release ZIP already has this layout; it can share the stick with
    the CFW package).
-2. Insert the stick and open **Settings > CFW > Install and manage apps**.
+2. Insert the stick and open **Settings > CFW**.
 3. Choose the app in the **USB** tab and press **Install** (BMW list: select `+ Name`). It shows `Working...` until it finishes.
 4. The app appears in its BMW section a few seconds later. The CIC does not restart.
 

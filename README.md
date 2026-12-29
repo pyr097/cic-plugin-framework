@@ -23,6 +23,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 
 **Functions**
 
+- **Settings > CFW** opens the manager straight away. BACK from it shows the CFW menu, and BACK again returns to the settings.
 - The manager has **Installed**, **USB** and **Settings** tabs, and a page for each app with Update and Remove, or Install.
 - Removing an app and restarting the CIC ask for a second press.
 - **German, French and Italian** as well as English and Spanish, in the manager and in the BMW lists of CFW.
@@ -51,7 +52,7 @@ made for CFW 0.12.0 need no changes. This fork has been tested on a PC only, not
 
 ## App manager
 
-Open **Settings > CFW > Install and manage apps**.
+Open **Settings > CFW**: the app manager opens.
 
 | Installed apps | One app |
 | --- | --- |
@@ -103,7 +104,7 @@ at the same time: CFW shares one diagnosis connection between them.
 2. Extract `CFW-<version>-usb.zip` at the root of a FAT32 stick.
 3. Insert it with the CIC running. The CIC reboots when done.
 4. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
-   Add, update or remove apps later in **Settings > CFW > Install and manage apps**.
+   Add, update or remove apps later in **Settings > CFW**.
 
 5. Updating from CFW 0.12.0, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
    that version back.

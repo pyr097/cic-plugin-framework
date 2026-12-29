@@ -928,6 +928,8 @@ static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
     return n + 1;
 }
 
+static int g_manager = -1; /* slot of the full-screen manager */
+
 /* A file cicfw-classic on the USB keeps the BMW list manager, as a way back. */
 static void open_manager(void)
 {
@@ -936,7 +938,7 @@ static void open_manager(void)
         return;
     s = cf_mod_open_app("cfw-manager", "@manager", "CFW", 0, cf_app_module);
     if (s < 0) return; /* the classic list stays */
-    g_cur = s;
+    g_cur = g_manager = s;
     g_menu.page = CF_PAGE_MODULE;
     cf_mod_language(s, language);
     {
@@ -947,6 +949,23 @@ static void open_manager(void)
 }
 
 #ifdef CF_ROUTES
+static int in_settings(void)
+{
+    return g_menu.target && !strcmp(g_menu.target, "@settings");
+}
+
+/* Settings > CFW goes straight to the manager. Posted from the opening of the entry, so that
+ * the page is up; BACK from the manager then stays on the CFW menu. */
+static void enter_manager(void)
+{
+    rt_lock();
+    if (in_settings() && g_menu.page == CF_PAGE_APPS && g_full < 0 && !g_popup) {
+        open_manager();
+        render();
+    }
+    rt_unlock();
+}
+
 static void open_direct_route(void)
 {
     CfCmd cmd = cf_menu_direct(&g_menu);
@@ -1376,6 +1395,7 @@ static CicFwStatus rt_open(void *context)
         return CICFW_OK;
     }
     g_msg[0] = 0;
+    const int fresh = g_full < 0;
     if (g_full >= 0) {
         /* Vuelta desde la pantalla completa: seguir en la página del módulo. */
         int s = g_full;
@@ -1385,6 +1405,12 @@ static CicFwStatus rt_open(void *context)
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
         cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
+#ifdef CF_ROUTES
+        if (s == g_manager && in_settings()) {
+            g_menu.page = CF_PAGE_APPS;
+            g_cur = -1;
+        }
+#endif
         rlog("focus", "return from module page");
     } else {
         g_menu.page = CF_PAGE_APPS;
@@ -1400,6 +1426,10 @@ static CicFwStatus rt_open(void *context)
     scan();
 #ifdef CF_ROUTES
     open_direct_route();
+    if (fresh && in_settings())
+        cf_hmi_post(enter_manager, 0);
+#else
+    (void)fresh;
 #endif
     render();
     rt_unlock();

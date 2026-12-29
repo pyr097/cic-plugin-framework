@@ -6,6 +6,8 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 
 ## 0.12.0, fork — app manager and languages
 
+- **Settings > CFW** opens the app manager straight away; BACK from it shows the CFW menu. The state text at the top right
+  (`Ready`, `Working...`) is one size larger.
 - Full-screen app manager in the design of Live Monitor: installed apps, new apps on the USB, settings, and a page per app.
   Removing and restarting ask for a second press. `cicfw-classic` in the root of the USB keeps the BMW list.
 - CFW is in English, Spanish, German, French and Italian: manager, BMW lists and messages. `Language` in the settings chooses one;

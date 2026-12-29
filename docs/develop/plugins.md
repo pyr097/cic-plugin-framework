@@ -1,7 +1,7 @@
 # Writing a plugin
 
 A plugin is a folder with a `plugin.ini` and either an executable or a native library. It lives on a USB
-stick under `plugins/<id>/` and is installed from **Settings > CFW > Install and manage apps** onto the HDD.
+stick under `plugins/<id>/` and is installed from **Settings > CFW** onto the HDD.
 
 ## Design rules
 
