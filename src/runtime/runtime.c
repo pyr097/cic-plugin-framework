@@ -299,6 +299,12 @@ static unsigned ui_language(void)
     return cf_lang_for(g_menu.lang_choice, language);
 }
 
+/* The same for the lists and notices of BMW. */
+static unsigned bmw_language(void)
+{
+    return cf_lang_bmw(ui_language(), language);
+}
+
 /* One digit, the CF_LANG_* chosen; without the file, Auto. */
 static void load_language(void)
 {
@@ -632,7 +638,7 @@ static void render(void)
     direct = g_menu.page == CF_PAGE_MODULE && g_menu.target && *g_menu.target &&
              *g_menu.target != '@' && cf_mod_find(g_menu.target) == g_cur;
 #endif
-    g_menu.lang = ui_language();
+    g_menu.lang = bmw_language();
     g_marked = 0;
     memset(g_marks, CF_MARK_NONE, sizeof g_marks);
     n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows_for_route(g_cur, g_rows, CF_ROWS_MAX, direct)
@@ -1321,7 +1327,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         apps.turn = cf_request_turn;
         apps.logging = cf_log_enabled;
         apps.manage = manage;
-        apps.language = ui_language;
+        apps.language = bmw_language;
         cf_app_set_env(&apps);
     }
 #ifdef CF_ROUTES

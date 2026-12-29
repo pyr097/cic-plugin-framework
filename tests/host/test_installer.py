@@ -698,7 +698,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('SPLASH_STARTED', log)
         slog = (self.t / 'splash.log').read_text()
         self.assertIn('args --progress', slog)
-        self.assertIn('p 100 HECHO - REINICIANDO CIC / DONE - RESTARTING CIC', slog)
+        self.assertIn('p 100 DONE - RESTARTING CIC', slog)
         self.assertNotIn('restore', slog)
 
     def test_splash_error_and_restore(self):

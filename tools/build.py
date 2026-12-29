@@ -292,7 +292,7 @@ def stage_usb(pkg, cfwtool):
     (usb / 'README.txt').write_bytes((
         f'CFW {version()}: extract everything to the root of a FAT32 USB stick.\r\n'
         'Insert it once the CIC has started. Report: CFWINSTALL.TXT. It restarts only if something changes.\r\n'
-        'Uninstall: extract CFW-Uninstaller-' + version() + '.zip to an empty stick and insert it (apps are kept).\r\n'
+        'Uninstall: extract CFW-Uninstaller-' + version() + '.zip to an empty stick and insert it (apps are removed too).\r\n'
         'Free space in /mnt/hbdebug: create an empty file CFW/clean_space (deletes leftover CicCmd* files).\r\n'
         'Apps: plugins/ folder. New ones are installed and older ones are updated automatically. Manage them in Settings > CFW.\r\n'
         'Language of CFW: Settings > CFW > Language (Auto follows the CIC).\r\n'
@@ -329,16 +329,13 @@ def uninstaller(usb, ver):
     names = ('copie_scr.sh',) + UNINSTALL_NEEDS + (('CFW/cfwsplash', 'CFW/LVGL-LICENCE.txt') if (usb / 'CFW/cfwsplash').is_file() else ())
     files = {n: (usb / n).read_bytes() for n in names}
     files['CFW/uninstall'] = b'Remove CFW.\r\n'
+    files['CFW/uninstall_apps'] = b'Remove the apps, their data and logs too.\r\n'
     files['README.TXT'] = (
         'CFW uninstaller ' + ver + '\r\n\r\n'
-        'EN: Extract everything to the root of an empty FAT32 USB stick. Insert it when the CIC has fully started.\r\n'
-        'It removes CFW and restarts the CIC. Apps, their data and logs are kept. The logs are copied to CFWLOGS first.\r\n'
-        'To delete them too, create an empty file CFW/uninstall_apps on the stick before you insert it.\r\n'
-        'Android Auto and other plugins are not touched. Report: CFWINSTALL.TXT\r\n\r\n'
-        'ES: Extraer todo en la raiz de un USB FAT32 vacio. Insertarlo con el CIC ya arrancado.\r\n'
-        'Quita CFW y reinicia el CIC. Las apps, sus datos y logs se conservan. Antes copia los logs en CFWLOGS.\r\n'
-        'Para borrarlos tambien, crear un archivo vacio CFW/uninstall_apps en el USB antes de insertarlo.\r\n'
-        'No toca Android Auto ni otros plugins. Informe: CFWINSTALL.TXT\r\n').encode('ascii')
+        'Extract everything to the root of an empty FAT32 USB stick. Insert it when the CIC has fully started.\r\n'
+        'It removes CFW, its apps, their data and logs, and restarts the CIC. The logs are copied to CFWLOGS first.\r\n'
+        'To keep the apps, their data and logs, delete the file CFW/uninstall_apps from the stick before you insert it.\r\n'
+        'Android Auto and other plugins are not touched. Report: CFWINSTALL.TXT\r\n').encode('ascii')
     path = ROOT / 'out' / f'CFW-Uninstaller-{ver}.zip'
     write_zip(path, files)
     return path
@@ -390,7 +387,7 @@ def build_app_host(t, sdk, b):
         objects.append(obj)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda x: t.run('ntosh-gcc-3.3.5', [*flags, '-c', x[0], '-o', x[1]]), todo))
-    for name in ('src/app/host.c', 'src/app/manager.c', 'src/app/font16.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c'):
+    for name in ('src/app/host.c', 'src/app/manager.c', 'src/app/font16.c', 'src/app/letters.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c'):
         obj = out / (Path(name).stem + '.o')
         t.run('ntosh-gcc-3.3.5', [*flags, '-c', ROOT / name, '-o', obj])
         objects.append(obj)

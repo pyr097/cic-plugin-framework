@@ -4,6 +4,19 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.4 Release 2
+
+- **Four new languages: Dutch, Portuguese, Polish and Russian**, in the app manager, the BMW lists and the messages.
+- With `Language` on Auto, CFW follows the CIC in these languages too. It uses English when the CIC is in a language that CFW does
+  not have.
+- The BMW lists are drawn by the CIC with its own font. In Polish they have no Polish accents. In Russian they are in Russian on a
+  CIC that is itself in Russian, and in English on any other.
+- **The uninstaller also removes the apps, their data and logs**, as the original one does. To keep them, delete
+  `CFW/uninstall_apps` from the stick. The logs are still copied to the stick first.
+- The USB installer and uninstaller are in English only. Before, they were in Spanish and English.
+- Fixed: the Information page showed version 0.12.0 instead of 0.12.4.
+- Apps need no changes.
+
 ## 0.12.4 Release 1
 
 Changes since 0.12.0 Release 3. The base is now version 0.12.4 of the original (before: 0.12.0).

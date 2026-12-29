@@ -83,13 +83,15 @@ int main(void)
     assert(m.page == CF_PAGE_RESTART);
     assert(cf_menu_select(&m, 0).kind == CF_CMD_RESTART);
     {   /* The language follows the CIC; anything else is English; a choice wins. Rows must fit. */
-        static const unsigned cic[] = {0, 1, 2, 3, 4, 5, 6, 9, 15, 16};
-        static const unsigned want[] = {1, 3, 1, 1, 2, 5, 4, 1, 4, 2};
+        static const unsigned cic[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 19, 240};
+        static const unsigned want[] = {1, 3, 1, 1, 2, 5, 4, 6, 6, 1, 1, 7, 4, 2, 9, 8, 1, 1};
         char status[128];
         unsigned i, l;
         for (i = 0; i < sizeof cic / sizeof *cic; ++i)
             assert(cf_lang_for(CF_LANG_AUTO, cic[i]) == want[i]);
         assert(cf_lang_for(CF_LANG_IT, 1) == CF_LANG_IT);
+        assert(cf_lang_bmw(CF_LANG_RU, 17) == CF_LANG_RU && cf_lang_bmw(CF_LANG_RU, 2) == CF_LANG_EN);
+        assert(cf_lang_bmw(CF_LANG_NL, 2) == CF_LANG_NL);
         for (l = CF_LANG_EN; l < CF_LANGS; ++l)
             for (i = 0; i < CF_TEXTS; ++i)
                 assert(*cf_text(l, i) && strlen(cf_text(l, i)) < CF_ROW_MAX);
@@ -103,6 +105,9 @@ int main(void)
         cf_lang_status(status, 12, CF_LANG_DE);
         assert(strlen(status) == 11);
         cf_lang_status(status, sizeof status, CF_LANG_ES);
+        strcpy(status, "Lanzamiento solicitado: Demo");
+        cf_lang_status(status, 12, CF_LANG_RU);
+        assert(!strcmp(status, "Запус")); /* no half letter */
         m.lang = CF_LANG_DE; m.lang_choice = CF_LANG_DE; m.page = CF_PAGE_APPS; m.restart = 0;
         assert(cf_menu_rows(&m, rows, 12) == 3 && !strcmp(rows[2], "Sprache: Deutsch"));
     }

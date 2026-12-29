@@ -11,6 +11,7 @@ static void set(char *dst, const char *a, const char *b)
     for (i = 0; b && b[i] && n + 1 < CF_ROW_MAX; ++i)
         dst[n++] = b[i];
     dst[n] = 0;
+    cf_utf8_trim(dst);
 }
 
 /* " (requiere CFW N)" */

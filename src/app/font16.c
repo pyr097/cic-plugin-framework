@@ -6,6 +6,8 @@
 
 #include "lvgl/lvgl.h"
 
+LV_FONT_DECLARE(cf_text_16)
+
 #if 1 /* LVGL 8.3 Montserrat, a size the LVGL configuration of the SDK leaves out; same as in Live Monitor */
 
 /*-----------------
@@ -2452,6 +2454,7 @@ lv_font_t cf_font_16 = {
     .underline_position = -1,
     .underline_thickness = 1,
 #endif
+    .fallback = &cf_text_16,
     .dsc = &font_dsc           /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 };
 

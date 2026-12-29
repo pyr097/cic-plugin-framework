@@ -32,7 +32,7 @@ stick with an empty file `cicfw-classic` in its root inserted.
 
 ### Language
 
-`Language` goes through Auto, English, Español, Deutsch, Français and Italiano. On Auto, CFW follows the CIC and uses English when
+`Language` goes through Auto, English, Español, Deutsch, Français, Italiano, Nederlands, Português, Polski and Русский. On Auto, CFW follows the CIC and uses English when
 the CIC is in any other language. The choice stays after updating CFW. It does not change the language of the apps.
 
 ### Installing an app

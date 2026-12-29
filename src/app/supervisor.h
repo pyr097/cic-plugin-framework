@@ -18,7 +18,7 @@ typedef struct CfAppEnv {
     int (*logging)(void);                  /* any thread: 1 while apps write to their log files */
     /* HMI thread. Runs cmd (0 = refresh) and lists the apps; returns the records written. */
     int (*manage)(unsigned cmd, const char *id, CfAppMsg *out, int max);
-    unsigned (*language)(void);            /* any thread: CF_LANG_* of CFW; NULL = by the CIC */
+    unsigned (*language)(void);            /* any thread: CF_LANG_* of CFW; for texts that BMW draws; NULL = by the CIC */
 } CfAppEnv;
 
 void cf_app_set_env(const CfAppEnv *env);

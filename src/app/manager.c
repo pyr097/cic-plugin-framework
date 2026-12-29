@@ -10,6 +10,10 @@
 int cf_manager_send(unsigned cmd, const char *id);
 
 LV_FONT_DECLARE(cf_font_16)
+/* The font of LVGL, and the letters it lacks (letters.c). */
+LV_FONT_DECLARE(cf_text_20)
+#undef lv_font_montserrat_20
+#define lv_font_montserrat_20 cf_text_20
 
 #define BG 0x071119
 #define PANEL 0x0e2233
@@ -23,7 +27,7 @@ LV_FONT_DECLARE(cf_font_16)
 #define DANGER 0xff6a5c
 #define DANGER_BG 0x2a1416
 
-#define VERSION "0.12.0"
+#define VERSION "0.12.4" /* CF_VERSION_TEXT in runtime.c */
 #ifndef CF_MANAGER_DISK
 #define CF_MANAGER_DISK "/mnt/hbdebug"
 #endif
@@ -35,7 +39,7 @@ enum { BACK_BUTTON, MAIN_BUTTON, REMOVE_BUTTON, ENABLE_ROW, AUTO_ROW };
 enum { S_LOGGING, S_LANGUAGE, S_LOGS, S_INFO, S_RESTART, S_ROWS };
 enum { INSTALLED, USB, SETTINGS, TABS };
 
-/* The fonts only have ASCII: no accents here. */
+/* The first five without accents, which the fonts of LVGL do not have; the rest is in letters.c. */
 enum {
     T_TAB_INSTALLED, T_TAB_USB, T_TAB_SETTINGS, T_INSTALLED, T_USB, T_SETTINGS, T_WORKING, T_PENDING, T_READY,
     T_BACK, T_INSTALL, T_UPDATE, T_CURRENT, T_REMOVE, T_AGAIN, T_VERSION, T_ON_USB, T_NEEDS_FW,
@@ -45,62 +49,108 @@ enum {
     TEXTS
 };
 static const char *const texts[TEXTS][CF_LANGS - 1] = {
-    {"INSTALLED", "INSTALADAS", "INSTALLIERT", "INSTALLEES", "INSTALLATE"},
-    {"USB", "USB", "USB", "USB", "USB"},
-    {"SETTINGS", "AJUSTES", "EINSTELLUNGEN", "REGLAGES", "IMPOSTAZIONI"},
-    {"Installed apps", "Apps instaladas", "Installierte Apps", "Apps installees", "App installate"},
-    {"New apps on USB", "Apps nuevas en el USB", "Neue Apps auf USB", "Nouvelles apps sur USB", "Nuove app su USB"},
-    {"Settings", "Ajustes", "Einstellungen", "Reglages", "Impostazioni"},
-    {"Working...", "En curso...", "Vorgang laeuft...", "En cours...", "In corso..."},
-    {"Restart pending", "Reinicio pendiente", "Neustart ausstehend", "Redemarrage en attente", "Riavvio in sospeso"},
-    {"Ready", "Listo", "Bereit", "Pret", "Pronto"},
-    {"Back", "Volver", "Zurueck", "Retour", "Indietro"},
-    {"Install", "Instalar", "Installieren", "Installer", "Installa"},
-    {"Update", "Actualizar", "Aktualisieren", "Mettre a jour", "Aggiorna"},
-    {"Up to date", "Al dia", "Aktuell", "A jour", "Aggiornata"},
-    {"Remove", "Borrar", "Entfernen", "Supprimer", "Rimuovi"},
-    {"Press again", "Pulsa otra vez", "Nochmal druecken", "Appuyer encore", "Premi ancora"},
-    {"Version", "Version", "Version", "Version", "Versione"},
-    {"Version on USB", "Version en el USB", "Version auf USB", "Version sur USB", "Versione su USB"},
+    {"INSTALLED", "INSTALADAS", "INSTALLIERT", "INSTALLEES", "INSTALLATE",
+     "GEÏNSTALLEERD", "INSTALADAS", "ZAINSTALOWANE", "УСТАНОВЛЕНО"},
+    {"USB", "USB", "USB", "USB", "USB",
+     "USB", "USB", "USB", "USB"},
+    {"SETTINGS", "AJUSTES", "EINSTELLUNGEN", "REGLAGES", "IMPOSTAZIONI",
+     "INSTELLINGEN", "DEFINIÇÕES", "USTAWIENIA", "НАСТРОЙКИ"},
+    {"Installed apps", "Apps instaladas", "Installierte Apps", "Apps installees", "App installate",
+     "Geïnstalleerde apps", "Apps instaladas", "Zainstalowane aplikacje", "Установленные приложения"},
+    {"New apps on USB", "Apps nuevas en el USB", "Neue Apps auf USB", "Nouvelles apps sur USB", "Nuove app su USB",
+     "Nieuwe apps op USB", "Apps novas no USB", "Nowe aplikacje na USB", "Новые приложения на USB"},
+    {"Settings", "Ajustes", "Einstellungen", "Reglages", "Impostazioni",
+     "Instellingen", "Definições", "Ustawienia", "Настройки"},
+    {"Working...", "En curso...", "Vorgang laeuft...", "En cours...", "In corso...",
+     "Bezig...", "Em curso...", "Praca...", "Выполняется..."},
+    {"Restart pending", "Reinicio pendiente", "Neustart ausstehend", "Redemarrage en attente", "Riavvio in sospeso",
+     "Herstart nodig", "Reinício pendente", "Oczekuje na restart", "Нужен перезапуск"},
+    {"Ready", "Listo", "Bereit", "Pret", "Pronto",
+     "Gereed", "Pronto", "Gotowe", "Готово"},
+    {"Back", "Volver", "Zurueck", "Retour", "Indietro",
+     "Terug", "Voltar", "Wstecz", "Назад"},
+    {"Install", "Instalar", "Installieren", "Installer", "Installa",
+     "Installeren", "Instalar", "Zainstaluj", "Установить"},
+    {"Update", "Actualizar", "Aktualisieren", "Mettre a jour", "Aggiorna",
+     "Bijwerken", "Atualizar", "Aktualizuj", "Обновить"},
+    {"Up to date", "Al dia", "Aktuell", "A jour", "Aggiornata",
+     "Actueel", "Atualizada", "Aktualna", "Последняя"},
+    {"Remove", "Borrar", "Entfernen", "Supprimer", "Rimuovi",
+     "Verwijderen", "Remover", "Usuń", "Удалить"},
+    {"Press again", "Pulsa otra vez", "Nochmal druecken", "Appuyer encore", "Premi ancora",
+     "Druk nogmaals", "Prima outra vez", "Naciśnij ponownie", "Нажмите ещё раз"},
+    {"Version", "Version", "Version", "Version", "Versione",
+     "Versie", "Versão", "Wersja", "Версия"},
+    {"Version on USB", "Version en el USB", "Version auf USB", "Version sur USB", "Versione su USB",
+     "Versie op USB", "Versão no USB", "Wersja na USB", "Версия на USB"},
     {"Needs a newer CFW", "Necesita un CFW mas nuevo", "Braucht ein neueres CFW", "Necessite un CFW plus recent",
-     "Richiede un CFW piu recente"},
+     "Richiede un CFW piu recente",
+     "Heeft een nieuwere CFW nodig", "Precisa de um CFW mais recente", "Wymaga nowszego CFW", "Нужна более новая версия CFW"},
     {"No new apps on USB", "No hay apps nuevas en el USB", "Keine neuen Apps auf USB", "Aucune nouvelle app sur USB",
-     "Nessuna nuova app su USB"},
+     "Nessuna nuova app su USB",
+     "Geen nieuwe apps op USB", "Sem apps novas no USB", "Brak nowych aplikacji na USB", "На USB нет новых приложений"},
     {"No apps installed", "No hay apps instaladas", "Keine Apps installiert", "Aucune app installee",
-     "Nessuna app installata"},
-    {"Logging", "Registros", "Protokoll", "Journal", "Registro"},
-    {"on", "activados", "an", "actif", "attivo"},
-    {"off", "desactivados", "aus", "inactif", "spento"},
-    {"Language", "Idioma", "Sprache", "Langue", "Lingua"},
-    {"Restart CIC", "Reiniciar CIC", "CIC neu starten", "Redemarrer le CIC", "Riavvia CIC"},
+     "Nessuna app installata",
+     "Geen apps geïnstalleerd", "Sem apps instaladas", "Brak zainstalowanych aplikacji", "Приложения не установлены"},
+    {"Logging", "Registros", "Protokoll", "Journal", "Registro",
+     "Logboek", "Registos", "Zapis logów", "Журнал"},
+    {"on", "activados", "an", "actif", "attivo",
+     "aan", "ligados", "wł.", "вкл."},
+    {"off", "desactivados", "aus", "inactif", "spento",
+     "uit", "desligados", "wył.", "выкл."},
+    {"Language", "Idioma", "Sprache", "Langue", "Lingua",
+     "Taal", "Idioma", "Język", "Язык"},
+    {"Restart CIC", "Reiniciar CIC", "CIC neu starten", "Redemarrer le CIC", "Riavvia CIC",
+     "CIC herstarten", "Reiniciar CIC", "Uruchom ponownie CIC", "Перезапустить CIC"},
     {"Restart CIC to apply changes", "Reiniciar CIC para aplicar los cambios", "CIC neu starten, um Aenderungen anzuwenden",
-     "Redemarrer le CIC pour appliquer", "Riavvia CIC per applicare le modifiche"},
+     "Redemarrer le CIC pour appliquer", "Riavvia CIC per applicare le modifiche",
+     "CIC herstarten om wijzigingen toe te passen", "Reiniciar CIC para aplicar as alterações", "Uruchom ponownie CIC, aby zastosować zmiany", "Перезапустить CIC для применения изменений"},
     {"Press again to restart the CIC", "Pulsa otra vez para reiniciar el CIC", "Nochmal druecken: CIC startet neu",
-     "Appuyer encore pour redemarrer le CIC", "Premi ancora per riavviare il CIC"},
+     "Appuyer encore pour redemarrer le CIC", "Premi ancora per riavviare il CIC",
+     "Druk nogmaals om de CIC te herstarten", "Prima outra vez para reiniciar o CIC", "Naciśnij ponownie, aby uruchomić CIC od nowa", "Нажмите ещё раз для перезапуска CIC"},
     {"Copy logs to USB", "Copiar registros al USB", "Protokolle auf USB kopieren", "Copier les journaux sur USB",
-     "Copia registri su USB"},
+     "Copia registri su USB",
+     "Logs naar USB kopiëren", "Copiar registos para USB", "Kopiuj logi na USB", "Копировать журналы на USB"},
     {"Logs copied to USB", "Registros copiados al USB", "Protokolle auf USB kopiert", "Journaux copies sur USB",
-     "Registri copiati su USB"},
+     "Registri copiati su USB",
+     "Logs naar USB gekopieerd", "Registos copiados para USB", "Logi skopiowane na USB", "Журналы скопированы на USB"},
     {"Could not copy the logs", "No se copiaron los registros", "Kopieren fehlgeschlagen", "Copie impossible",
-     "Copia non riuscita"},
-    {"Information", "Informacion", "Information", "Informations", "Informazioni"},
-    {"Start with the CIC", "Arrancar con el CIC", "Mit dem CIC starten", "Demarrer avec le CIC", "Avvia con il CIC"},
-    {"App", "App", "App", "App", "App"},
-    {"Enabled", "Activada", "Aktiv", "Activee", "Attiva"},
-    {"Disabled", "Desactivada", "Deaktiviert", "Desactivee", "Disattivata"},
-    {"on", "si", "an", "oui", "si"},
-    {"off", "no", "aus", "non", "no"},
-    {"Status", "Estado", "Status", "Etat", "Stato"},
-    {"Running", "En marcha", "Laeuft", "En marche", "In esecuzione"},
-    {"Not running", "Parada", "Gestoppt", "Arretee", "Ferma"},
+     "Copia non riuscita",
+     "Logs niet gekopieerd", "Registos não copiados", "Nie skopiowano logów", "Журналы не скопированы"},
+    {"Information", "Informacion", "Information", "Informations", "Informazioni",
+     "Informatie", "Informação", "Informacje", "Информация"},
+    {"Start with the CIC", "Arrancar con el CIC", "Mit dem CIC starten", "Demarrer avec le CIC", "Avvia con il CIC",
+     "Starten met de CIC", "Arrancar com o CIC", "Uruchamiaj z CIC", "Запускать вместе с CIC"},
+    {"App", "App", "App", "App", "App",
+     "App", "App", "Aplikacja", "Приложение"},
+    {"Enabled", "Activada", "Aktiv", "Activee", "Attiva",
+     "Ingeschakeld", "Ativada", "Włączona", "Включено"},
+    {"Disabled", "Desactivada", "Deaktiviert", "Desactivee", "Disattivata",
+     "Uitgeschakeld", "Desativada", "Wyłączona", "Отключено"},
+    {"on", "si", "an", "oui", "si",
+     "ja", "sim", "tak", "да"},
+    {"off", "no", "aus", "non", "no",
+     "nee", "não", "nie", "нет"},
+    {"Status", "Estado", "Status", "Etat", "Stato",
+     "Status", "Estado", "Stan", "Состояние"},
+    {"Running", "En marcha", "Laeuft", "En marche", "In esecuzione",
+     "Actief", "Em execução", "Działa", "Работает"},
+    {"Not running", "Parada", "Gestoppt", "Arretee", "Ferma",
+     "Niet actief", "Parada", "Nie działa", "Не запущено"},
     {"Closed after an error", "Cerrada por un error", "Nach Fehler beendet", "Fermee apres une erreur",
-     "Chiusa per un errore"},
+     "Chiusa per un errore",
+     "Gesloten na een fout", "Fechada por um erro", "Zamknięta po błędzie", "Закрыто из-за ошибки"},
     {"Free space on the CIC", "Espacio libre en el CIC", "Freier Speicher im CIC", "Espace libre sur le CIC",
-     "Spazio libero sul CIC"},
-    {"Apps installed", "Apps instaladas", "Installierte Apps", "Apps installees", "App installate"},
-    {"Apps running", "Apps en marcha", "Laufende Apps", "Apps en marche", "App in esecuzione"},
-    {"Closed by an error", "Cerradas por un error", "Durch Fehler beendet", "Fermees sur erreur", "Chiuse per errore"},
-    {"none", "ninguna", "keine", "aucune", "nessuna"}
+     "Spazio libero sul CIC",
+     "Vrije ruimte op de CIC", "Espaço livre no CIC", "Wolne miejsce w CIC", "Свободно на CIC"},
+    {"Apps installed", "Apps instaladas", "Installierte Apps", "Apps installees", "App installate",
+     "Geïnstalleerde apps", "Apps instaladas", "Zainstalowane aplikacje", "Приложений"},
+    {"Apps running", "Apps en marcha", "Laufende Apps", "Apps en marche", "App in esecuzione",
+     "Actieve apps", "Apps em execução", "Działające aplikacje", "Запущено"},
+    {"Closed by an error", "Cerradas por un error", "Durch Fehler beendet", "Fermees sur erreur", "Chiuse per errore",
+     "Gesloten door een fout", "Fechadas por um erro", "Zamknięte przez błąd", "Закрыто из-за ошибки"},
+    {"none", "ninguna", "keine", "aucune", "nessuna",
+     "geen", "nenhuma", "brak", "нет"}
 };
 
 #define MAX_ITEMS 48
@@ -152,6 +202,11 @@ static lv_obj_t *card(int x, int y, int w, int h, int on, unsigned fill)
     return o;
 }
 
+static const char *language_name(unsigned choice)
+{
+    return choice == CF_LANG_PT ? "Português" : choice == CF_LANG_RU ? "Русский" : cf_lang_name(choice, 1);
+}
+
 /* Rows of the current tab; returns how many. */
 static int rows(Row *r)
 {
@@ -162,7 +217,7 @@ static int rows(Row *r)
         r[S_LOGGING].left = t(T_LOGGING);
         snprintf(r[S_LOGGING].right, sizeof r[0].right, "%s", t(state & LOGS ? T_ON : T_OFF));
         r[S_LANGUAGE].left = t(T_LANGUAGE);
-        snprintf(r[S_LANGUAGE].right, sizeof r[0].right, "%s", cf_lang_name(state >> 12 & 15u, 1));
+        snprintf(r[S_LANGUAGE].right, sizeof r[0].right, "%s", language_name(state >> 12 & 15u));
         r[S_LOGS].left = t(T_COPY_LOGS);
         r[S_INFO].left = t(T_INFO);
         r[S_RESTART].left = t(armed ? T_RESTART_AGAIN : state & PENDING ? T_RESTART_APPLY : T_RESTART);

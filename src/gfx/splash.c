@@ -61,7 +61,7 @@ int cf_splash_init(CfSplash *s, int w, int h, CfGfxPresent present, void *user)
     lv_obj_set_style_bg_opa(s->bar, LV_OPA_COVER, LV_PART_INDICATOR);
     lv_bar_set_range(s->bar, 0, 100);
     s->label_y = h / 2 + h / 12;
-    s->label = label_(screen, "INICIANDO / STARTING", s->label_y, &lv_font_montserrat_14);
+    s->label = label_(screen, "STARTING", s->label_y, &lv_font_montserrat_14);
     return 0;
 }
 

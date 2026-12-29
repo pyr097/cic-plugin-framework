@@ -32,6 +32,8 @@
 ## This fork
 
 - Versions are those of josemalm32/cic-plugin-framework, followed by `Release #` of the fork.
-- From the next release, `CFW-Uninstaller-<version>.zip` behaves as the original one again: it removes the apps, their
-  data and logs too (`CFW/uninstall_apps` in the zip). Change `uninstaller()` in `tools/build.py`, its README text,
-  `docs/user/install.md`, `README.md` and the changelog together.
+- `CFW-Uninstaller-<version>.zip` removes the apps, their data and logs too, as the original one does
+  (`CFW/uninstall_apps` in the zip).
+- The texts of the USB installer and uninstaller are in English only.
+- A new language needs its column in `src/runtime/lang.c` and `src/app/manager.c`, its letters in `src/app/letters.c` and its
+  number of the CIC in `cf_lang_for()`.

@@ -132,7 +132,7 @@ finish() {
  RC=$?
  trap '' HUP INT TERM
  if [ "$EFS_RW" = 1 ]; then flash_end; fi
- if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - VER / SEE CFWINSTALL.TXT"; fi
+ if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - SEE CFWINSTALL.TXT"; fi
  splash_end
  flush
 }
@@ -141,7 +141,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 date 2>/dev/null
-prog "2 INICIANDO / STARTING"
+prog "2 STARTING"
 rm -f "$SPLOWN"
 if [ -f "$PAY/cfwsplash" ]; then
  cp "$PAY/cfwsplash" "$SPL" && chmod 755 "$SPL" && {
@@ -160,7 +160,7 @@ CHANGED=0
 # backup: copia la carpeta CFW actual de la flash al USB (CFWBACKUP/<n>/) una vez
 # por estado: si la última copia es idéntica no repite.
 backup() {
- [ -f "$TARGET/CFW.so" ] || { echo "BACKUP_NONE (no habia CFW en flash)"; return 0; }
+ [ -f "$TARGET/CFW.so" ] || { echo "BACKUP_NONE (no CFW in flash)"; return 0; }
  N=1
  while [ -d "$USB/CFWBACKUP/$N" ]; do N=$((N + 1)); done
  L=$((N - 1))
@@ -179,7 +179,7 @@ backup() {
 }
 
 # ---- 1. logs CIC -> USB ----
-prog "5 GUARDANDO LOGS / SAVING LOGS"
+prog "5 SAVING LOGS"
 export_logs || echo "LOG_EXPORT_INCOMPLETE"
 
 # Limpieza opcional (CFW/clean_space): restos de scripts USB anteriores en /mnt/hbdebug
@@ -200,7 +200,7 @@ fi
 asked() { [ -e "$PAY/$1" ] || [ -e "$PAY/$1.txt" ]; }
 if asked uninstall; then
  echo "UNINSTALL"
- prog "30 DESINSTALANDO / UNINSTALLING"
+ prog "30 UNINSTALLING"
  INFLASH=0
  for R in CFW $SLOTS; do
   if [ -d "$PLUG/$R" ]; then INFLASH=1; fi
@@ -231,15 +231,15 @@ if asked uninstall; then
   if asked uninstall_apps; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
   else
-   echo "APPS_KEPT $DIR/apps (CFW/uninstall_apps para borrarlas)"
+   echo "APPS_KEPT $DIR/apps (CFW/uninstall_apps removes them)"
   fi
   CHANGED=1
  fi
  flush
  if [ "$CHANGED" = 1 ]; then
-  echo "UNINSTALLED_REBOOTING"; prog "100 DESINSTALADO - REINICIANDO CIC / REMOVED - RESTARTING CIC"; splash_end; flush; "$V" sysreboot
+  echo "UNINSTALLED_REBOOTING"; prog "100 REMOVED - RESTARTING CIC"; splash_end; flush; "$V" sysreboot
  else
-  echo "NOTHING_TO_UNINSTALL"; prog "100 NADA QUE DESINSTALAR / NOTHING TO REMOVE"
+  echo "NOTHING_TO_UNINSTALL"; prog "100 NOTHING TO REMOVE"
  fi
  exit 0
 fi
@@ -291,7 +291,7 @@ echo "HMI_BUILD ${BUILD:-?} ($SRC) CONNECTOR $CONN"
 "$V" setid "$PAY/CFW.manifest" "$MAN" "$CONN" || { echo CONNECTOR_FAILED; flush; exit 86; }
 
 # ---- 2a. HDD ----
-prog "20 INSTALANDO RUNTIME / INSTALLING RUNTIME"
+prog "20 INSTALLING RUNTIME"
 mkdir -p "$DIR" "$DIR/data" "$DIR/logs" || { echo NO_HDD_DIR; flush; exit 82; }
 # pkg.lock de un pkg.sh cortado (reinicio/apagado a mitad): el menu queda "ocupado"
 # para siempre y no ofrece instalar (car 2026-12-13: lock del 10-12). El instalador
@@ -308,7 +308,7 @@ inst "$PAY/cicfw-app" "$DIR/cicfw-app" 755 || { flush; exit 82; }
 inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
 
 # ---- 2b. flash ----
-prog "50 INSTALANDO PLUGIN CFW / INSTALLING CFW PLUGIN"
+prog "50 INSTALLING CFW PLUGIN"
 src() { case "$1" in manifest) echo "$MAN";; *) echo "$PAY/CFW.$1";; esac; }
 PCHG=0
 for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$(src $S)" || PCHG=1; done
@@ -317,7 +317,7 @@ if [ "$PCHG" = 1 ]; then
  # Sin case dentro de $( ): el pdksh del CIC no lo parsea (syntax error `;;').
  efs_free
  if [ -n "$FREE" ] && [ "$FREE" -lt "$MIN_FREE_KB" ]; then
-  echo "EFS_FULL_NO_CHANGE (necesita $MIN_FREE_KB KiB)"; flush; exit 87
+  echo "EFS_FULL_NO_CHANGE (needs $MIN_FREE_KB KiB)"; flush; exit 87
  fi
  backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
  flush
@@ -336,7 +336,7 @@ if [ "$PCHG" = 1 ]; then
  fi
  rm -f "$TARGET"/.CFW.*.new
  ro || echo REMOUNT_RO_FAIL
- if [ "$OK" != 1 ]; then echo "PLUGIN_WRITE_FAILED (ver CFWBACKUP)"; ls -l "$TARGET"; flush; exit 86; fi
+ if [ "$OK" != 1 ]; then echo "PLUGIN_WRITE_FAILED (see CFWBACKUP)"; ls -l "$TARGET"; flush; exit 86; fi
  echo PLUGIN_INSTALLED; CHANGED=1
 else
  echo PLUGIN_SAME
@@ -397,8 +397,8 @@ update_apps() {
   [ "$IVER" = "$HAVE" ] && { echo "APP_SAME $AID $HAVE"; continue; }
   [ -z "$HAVE" ] || newer "$IVER" "$HAVE" || { echo "APP_KEPT $AID $HAVE (USB $IVER)"; continue; }
   [ "${IMIN:-0}" -le "$ABI" ] || { echo "APP_NEEDS_CFW $AID $IVER"; continue; }
-  if [ -n "$HAVE" ]; then prog "60 ACTUALIZANDO / UPDATING $AID $IVER"
-  else prog "60 INSTALANDO / INSTALLING $AID $IVER"; fi
+  if [ -n "$HAVE" ]; then prog "60 UPDATING $AID $IVER"
+  else prog "60 INSTALLING $AID $IVER"; fi
   /bin/sh "$DIR/pkg.sh" install "$SRC" "$AID" "$IVER"
   NOW=; [ -f "$DIR/apps/$AID/active" ] && read NOW < "$DIR/apps/$AID/active"
   if [ "$NOW" = "$IVER" ]; then
@@ -415,9 +415,9 @@ update_apps
 # ---- 2d. entradas por plugin (R00..R15) ----
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
 # Multimedia). Fuentes: apps activas del HDD. Sin sed en el CIC: cfwtool tmpl.
-prog "70 ENTRADAS DE APPS / APP ENTRIES"
+prog "70 APP ENTRIES"
 sync_slots || { echo SLOT_SYNC_FAILED; exit 88; }
-prog "85 COMPROBANDO / CHECKING"
+prog "85 CHECKING"
 # ---- 2e. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
@@ -429,13 +429,13 @@ ls -l "$TARGET" "$DIR"
 flush
 if [ "$CHANGED" = 1 ]; then
  echo "INSTALLED_REBOOTING"
- prog "100 HECHO - REINICIANDO CIC / DONE - RESTARTING CIC"
+ prog "100 DONE - RESTARTING CIC"
  splash_end
  flush
  "$V" sysreboot
 else
  echo "UP_TO_DATE_NO_REBOOT"
- prog "100 YA ESTABA ACTUALIZADO / ALREADY UP TO DATE"
+ prog "100 ALREADY UP TO DATE"
 fi
 flush
 exit 0

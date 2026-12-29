@@ -103,7 +103,7 @@ def main() -> int:
     manager=OUT/('test_manager.exe' if os.name=='nt' else 'test_manager')
     lvgl_only=[str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else [str(lib/'libcicfw-lvgl8.so.1'),'-lm']
     if subprocess.call([*flags,'-I'+str(ROOT/'src'),*[str(ROOT/s) for s in ('tests/host/test_manager.c',
-                        'src/app/manager.c','src/app/font16.c','src/runtime/lang.c')],*lvgl_only,'-o',str(manager)]) != 0:
+                        'src/app/manager.c','src/app/font16.c','src/app/letters.c','src/runtime/lang.c')],*lvgl_only,'-o',str(manager)]) != 0:
         rc=1
     elif subprocess.call([str(manager)],env=env) != 0:rc=1
     mismatch=OUT/('test_ui_contract.exe' if os.name=='nt' else 'test_ui_contract')

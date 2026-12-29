@@ -12,7 +12,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.4; this is **0.12.4 Release 1**. Compared with the original:
+0.12.4; this is **0.12.4 Release 2**. Compared with the original:
 
 **Look**
 
@@ -26,20 +26,20 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - **Settings > CFW** opens the manager straight away. BACK from it shows the CFW menu, and BACK again returns to the settings.
 - The manager has **Installed**, **USB** and **Settings** tabs, and a page for each app with Update and Remove, or Install.
 - Removing an app and restarting the CIC ask for a second press.
-- **German, French and Italian** as well as English and Spanish, in the manager and in the BMW lists of CFW.
+- **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, in the manager and in the BMW lists of CFW.
 - New **Language** setting. On Auto, CFW follows the CIC, and uses English when the CIC is in any other language.
 - **Start with the CIC** can be switched on or off for each app.
 - An app can be **disabled** without removing it.
 - **Copy logs to USB** from the manager.
 - **Information** page: version, free space, apps installed and running, and apps closed by an error.
-- The uninstaller stick keeps your apps, their data and logs, unless you add `CFW/uninstall_apps` to it.
+- The USB installer is in English only.
 
 **Removed**
 
 - The manager has no Open button: apps open from their own BMW menu entry. The BMW list, still available, has one.
 
 The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
-made for CFW 0.12.0 need no changes. The changes of 0.12.4 and of this merge have been tested on a PC only, not yet in a car.
+made for CFW 0.12.0 need no changes. The changes of 0.12.4 and of this fork since then have been tested on a PC only, not yet in a car.
 
 ## Highlights
 
@@ -49,7 +49,7 @@ made for CFW 0.12.0 need no changes. The changes of 0.12.4 and of this merge hav
 - **Shared diagnosis**: one connection to the control units serves every app at the same time.
 - **Little in flash**: under 16 KiB. Everything else lives on the HDD and is updated without touching flash.
 - **A free compiler** is enough to write an app, with an SDK that includes a template and tools.
-- English, Spanish, German, French and Italian, following the CIC language or set by hand.
+- English, Spanish, German, French, Italian, Dutch, Portuguese, Polish and Russian, following the CIC language or set by hand.
 
 ## App manager
 
@@ -80,14 +80,20 @@ in. Use it too if the full screen does not open.
 | Italian | German |
 | --- | --- |
 | ![Installed apps in Italian](docs/images/manager-italian.png) | ![Settings in German](docs/images/manager-german.png) |
+| **Russian** | **Polish** |
+| ![Settings in Russian](docs/images/manager-russian.png) | ![Installed apps in Polish](docs/images/manager-polish.png) |
+| **Portuguese** | **Dutch** |
+| ![Settings in Portuguese](docs/images/manager-portuguese.png) | ![Installed apps in Dutch](docs/images/manager-dutch.png) |
 
-Each press on **Settings > Language** in the manager changes to the next one: Auto, English, Spanish, German, French, Italian. The
-same row is in the BMW list of **Settings > CFW**. The choice is remembered.
+Each press on **Settings > Language** in the manager changes to the next one: Auto, English, Spanish, German, French, Italian,
+Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Settings > CFW**. The choice is remembered.
 
 - It changes the texts of CFW only. Each app has its own language: Live Monitor, for example, has the same setting.
-- In the full-screen manager accented letters are written without the accent, because its fonts do not include them. The BMW
-  lists do show them.
-- The entries of apps and CFW in the BMW menus, and the texts of the USB installer (Spanish and English), do not change.
+- In the full-screen manager, Spanish, German, French and Italian are written without accents. Dutch, Portuguese, Polish and Russian
+  have all their letters.
+- The BMW lists are drawn by the CIC with its own font, which may not have every letter. In Polish they are written without the
+  Polish accents. In Russian they are in Russian when the CIC itself is in Russian, and in English on any other CIC.
+- The entries of apps and CFW in the BMW menus, and the texts of the USB installer (English), do not change.
 
 ## Apps for CFW
 

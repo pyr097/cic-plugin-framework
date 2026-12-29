@@ -30,12 +30,17 @@ static void check(lv_obj_t *o)
 {
     unsigned i;
     if (lv_obj_check_type(o, &lv_label_class)) {
-        const char *s = lv_label_get_text(o), *p;
+        const char *s = lv_label_get_text(o);
         const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
         lv_point_t size;
+        lv_font_glyph_dsc_t g;
+        uint32_t at;
         lv_txt_get_size(&size, s, f, lv_obj_get_style_text_letter_space(o, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (size.x > lv_obj_get_width(o)) { printf("FAIL clipped at %d px: %s\n", width, s); ++bad; }
-        for (p = s; *p; ++p) if ((unsigned char)*p > 126) { printf("FAIL not ASCII: %s\n", s); ++bad; break; }
+        for (at = 0; s[at];) {
+            unsigned c = _lv_txt_encoded_next(s, &at);
+            if (!lv_font_get_glyph_dsc(f, &g, c, 0)) { printf("FAIL no letter U+%04X: %s\n", c, s); ++bad; }
+        }
     }
     for (i = 0; i < lv_obj_get_child_cnt(o); ++i) check(lv_obj_get_child(o, i));
 }

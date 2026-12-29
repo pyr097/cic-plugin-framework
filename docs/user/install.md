@@ -82,8 +82,8 @@ To remove one app: **Settings > CFW > Install and manage apps**, choose the app,
 To remove CFW:
 
 1. Extract `CFW-Uninstaller-<version>.zip` to the root of an empty FAT32 stick. It works with any installed version of CFW.
-2. The apps, their data and logs are kept. To delete them too, create an empty file `CFW/uninstall_apps` on the stick.
-3. Insert the stick when the CIC has fully started. It saves the logs to `CFWLOGS/`, removes CFW and restarts the CIC.
+2. The apps, their data and logs are **removed too**. To keep them, delete the file `CFW/uninstall_apps` from the stick.
+3. Insert the stick when the CIC has fully started. It saves the logs to `CFWLOGS/`, removes CFW and its apps, and restarts the CIC.
 
 Android Auto and other plugins are not touched. `CFWINSTALL.TXT` ends with `UNINSTALLED_REBOOTING`.
 
@@ -95,8 +95,8 @@ with the same name works too for the two uninstall files.
 | File | Effect |
 |---|---|
 | `CFW/logs_only` (empty) | only export logs to `CFWLOGS/`; nothing is installed and the CIC does not reboot |
-| `CFW/uninstall` (empty) | remove CFW: flash entries, runtime and menu files. Apps, their data and logs are **kept** |
-| `CFW/uninstall` + `CFW/uninstall_apps` | remove CFW and the whole `/mnt/hbdebug/cicfw/` folder, including apps, data and logs |
+| `CFW/uninstall` (empty) | remove CFW: flash entries, runtime and menu files. Apps, their data and logs are **kept** when `CFW/uninstall_apps` is not there |
+| `CFW/uninstall` + `CFW/uninstall_apps` | remove CFW and the whole `/mnt/hbdebug/cicfw/` folder, including apps, data and logs. The uninstaller ZIP has both files |
 | `CFW/connector.txt` with a number | connector id of CFW, also if another plugin has it; the app entries take the sixteen next ones. `0` leaves the choice to HmiMain |
 | `cicfw-noautostart` (empty, at the root) | apps with autostart do not start while the stick is inserted |
 
