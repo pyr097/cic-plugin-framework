@@ -4,6 +4,16 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.5 Release 1
+
+Changes since 0.12.4 Release 2. The base is now version 0.12.5 of the original (before: 0.12.4).
+
+- **Values that stop while driving**: the connection to the control units is now also opened again when a control unit still
+  identifies itself but every read of it fails. In 0.12.4 each identification counted as an answer, so it never was.
+- If the reads still fail after that, the route is looked for again, starting with the other tester (`F7` or `FA`).
+
+**Unchanged:** the app manager, its design, languages and settings of this fork. Apps need no changes.
+
 ## 0.12.4 Release 2
 
 - **Four new languages: Dutch, Portuguese, Polish and Russian**, in the app manager, the BMW lists and the messages.

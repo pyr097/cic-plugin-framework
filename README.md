@@ -12,7 +12,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.4; this is **0.12.4 Release 2**. Compared with the original:
+0.12.5; this is **0.12.5 Release 1**. Compared with the original:
 
 **Look**
 
@@ -39,7 +39,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - The manager has no Open button: apps open from their own BMW menu entry. The BMW list, still available, has one.
 
 The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
-made for CFW 0.12.0 need no changes. The changes of 0.12.4 and of this fork since then have been tested on a PC only, not yet in a car.
+made for CFW 0.12.0 need no changes. The changes since 0.12.4 and of this fork since then have been tested on a PC only, not yet in a car.
 
 ## Highlights
 
