@@ -1,5 +1,8 @@
 # CIC Plugin Framework (CFW)
 
+> **This version** is made and maintained by [pyr097](https://github.com/pyr097), with Claude. It is based on the
+> [original](https://github.com/josemalm32/cic-plugin-framework) by josemalm32.
+
 **Run your own apps on the original BMW CIC HIGH screen.** Install them from a USB stick, open them from the BMW menus and
 drive them with the iDrive controller. No phone, no laptop, no server.
 
