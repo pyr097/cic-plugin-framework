@@ -12,6 +12,8 @@ control units.
 
 ![App manager, installed apps](docs/images/manager-installed.png)
 
+**See what it can run:** Live Monitor and xDrive, in [apps for CFW](#apps-for-cfw).
+
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
@@ -105,8 +107,19 @@ Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Setting
 | [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data and fault codes, full screen: boost, power, temperatures, DPF, charts |
 | [xDrive](https://github.com/pyr097/cic-xdrive) | switch xDrive off and on, watch the transfer case and clear DSC faults |
 
+| Live Monitor: live engine data | Live Monitor: fault codes |
+| --- | --- |
+| [![Live Monitor: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![Live Monitor: fault codes of the engine](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/faults-list.png)](https://github.com/pyr097/cic-live-monitor#fault-codes) |
+| **Live Monitor: particulate filter** | **xDrive: switch it off and on** |
+| [![Live Monitor: particulate filter](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/dpf.png)](https://github.com/pyr097/cic-live-monitor#dpf-history) | [![xDrive: main page](https://raw.githubusercontent.com/pyr097/cic-xdrive/main/docs/images/main.png)](https://github.com/pyr097/cic-xdrive) |
+
 CFW and each app have a ZIP of their own. Extract them to the root of the same USB stick and it installs everything. The apps can run
 at the same time: CFW shares one diagnosis connection between them.
+
+Also for the CIC, without CFW: **[Android Auto](https://github.com/pyr097/bmw-cic-androidauto)** and **[CarPlay](https://github.com/pyr097/bmw-cic-mmi)**, by cable or wireless. Each needs a stick of its
+own, apart from CFW.
+
+**[USB Suite](https://github.com/pyr097/bmw-cic-usb-suite)**, a Windows app, makes the stick for any of these projects, always with the latest versions.
 
 ## Installation
 
