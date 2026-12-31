@@ -33,7 +33,7 @@ Keep the results of this matrix and add app-specific cases:
 | Release and 0-step rotation | No action |
 | Event with many steps | Bounded work, no blocking |
 | Left/right | Correct tab or modal selection |
-| Open confirmation | Initial focus on Cancelar |
+| Open confirmation | Initial focus on the cancel button |
 | PUSH on each option | CONFIRM/CANCEL with different effects |
 | BACK with modal | Cancels; does not exit the app |
 | BACK with secondary view | Returns to the main content |
