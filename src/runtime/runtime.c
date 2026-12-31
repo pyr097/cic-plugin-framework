@@ -948,8 +948,10 @@ static void open_manager(void)
     g_menu.page = CF_PAGE_MODULE;
     cf_mod_language(s, language);
     {
-        char r[1][CF_ROW_MAX];
-        cf_mod_rows(s, r, 1); /* select needs the row count */
+        /* select needs the row count. The last row given is kept for Back: with room for one, the
+         * manager had none and the select did nothing ("Open CFW" had to be pressed by hand). */
+        char r[2][CF_ROW_MAX];
+        cf_mod_rows(s, r, 2);
     }
     cf_mod_select(s, 0);
 }

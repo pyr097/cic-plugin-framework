@@ -4,6 +4,18 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.5 Release 2
+
+Changes since 0.12.5 Release 1.
+
+- **Settings > CFW now really opens the app manager by itself**, like Live Monitor. Before, a page with `Open CFW` came first and
+  had to be pressed.
+- **A clean install installs all the apps on the stick.** Before, an app that was once removed in Settings > CFW stayed away when CFW
+  had been uninstalled with its apps kept. An update of CFW still leaves a removed app away.
+- If an app on the stick cannot be installed, the progress screen says so at the end. The reason is in `CFWINSTALL.TXT`.
+
+**Unchanged:** everything else. Apps need no changes.
+
 ## 0.12.5 Release 1
 
 Changes since 0.12.4 Release 2. The base is now version 0.12.5 of the original (before: 0.12.4).

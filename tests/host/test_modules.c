@@ -166,6 +166,15 @@ int main(void)
     CHECK(strcmp(rows[4], "Lista BMW") == 0);
     CHECK(strcmp(rows[6], CF_BACK_TEXT) == 0);
 
+    /* The last row of the space given is kept for Back. The runtime opens the manager by pressing its
+     * first row, so it has to ask with room for two (open_manager in runtime.c). */
+    CHECK(cf_mod_rows(s, rows, 1) == 1 && strcmp(rows[0], CF_BACK_TEXT) == 0);
+    CHECK(cf_mod_select(s, 0) == CICFW_SEL_BACK);
+    CHECK(cf_mod_rows(s, rows, 2) == 2 && strcmp(rows[0], "Contador: 0") == 0);
+    CHECK(cf_mod_select(s, 0) == CICFW_SEL_STAY);
+    cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(strcmp(rows[0], "Contador: 0") == 0);
+
     CHECK(cf_mod_select(s, 1) == CICFW_SEL_STAY);
     cf_mod_rows(s, rows, CF_ROWS_MAX);
     CHECK(strcmp(rows[0], "Contador: 1") == 0);

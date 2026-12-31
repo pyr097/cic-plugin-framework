@@ -15,7 +15,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.5; this is **0.12.5 Release 1**. Compared with the original:
+0.12.5; this is **0.12.5 Release 2**. Compared with the original:
 
 **Look**
 

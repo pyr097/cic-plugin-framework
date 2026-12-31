@@ -21,7 +21,8 @@
 # Progreso en pantalla con CFW/cfwsplash (cicfw-gfx --progress, LVGL sobre el
 # layermanager, como aapsplash): lee /tmp/cfw_progress y se cierra solo.
 # Instala las apps nuevas de USB /plugins/<id> y actualiza las que traen una versión mayor.
-# Una app borrada desde Ajustes > CFW no vuelve sola: se reinstala desde ese menú.
+# Una app borrada desde Ajustes > CFW no vuelve sola: se reinstala desde ese menú, o con una
+# instalación limpia (sin CFW en la flash).
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
 export PATH
 umask 022
@@ -153,6 +154,9 @@ fi
 cp "$PAY/cfwtool" "$V" && chmod 755 "$V" || { echo NO_HELPER; flush; exit 81; }
 "$V" verify "$V" "$PAY/cfwtool" || { echo HELPER_BAD; flush; exit 81; }
 CHANGED=0
+# A clean install: no CFW in the flash. What the user removed from an earlier one no longer counts.
+FRESH=0
+[ -f "$TARGET/CFW.so" ] || FRESH=1
 
 # inst SRC DST MODE: copia solo si difiere, verifica y renombra
 . "$PAY/slots.sh" || exit 81
@@ -374,7 +378,11 @@ newer() {
 }
 # Nunca baja de versión ni repone una app borrada por el usuario (removed/<id>, pkg.sh). Un fallo deja la app
 # anterior (pkg.sh activa al final) y no detiene la instalación de CFW.
+APPFAIL=0
 update_apps() {
+ if [ "$FRESH" = 1 ] && [ -d "$DIR/removed" ]; then
+  rm -rf "$DIR/removed" && echo "REMOVED_LIST_CLEARED (clean install)"
+ fi
  for SRC in "$USB"/plugins/*; do
   [ -f "$SRC/plugin.ini" ] || continue
   AID=${SRC##*/}
@@ -406,6 +414,7 @@ update_apps() {
    CHANGED=1
   else
    if [ -n "$HAVE" ]; then echo "APP_UPDATE_FAILED $AID $HAVE"; else echo "APP_INSTALL_FAILED $AID $IVER"; fi
+   APPFAIL=1
    WHY=; [ -f "$DIR/pkg.status" ] && read WHY < "$DIR/pkg.status"; echo "  $WHY"
   fi
  done
@@ -429,7 +438,7 @@ ls -l "$TARGET" "$DIR"
 flush
 if [ "$CHANGED" = 1 ]; then
  echo "INSTALLED_REBOOTING"
- prog "100 DONE - RESTARTING CIC"
+ if [ "$APPFAIL" = 1 ]; then prog "100 APP FAILED - SEE CFWINSTALL.TXT"; else prog "100 DONE - RESTARTING CIC"; fi
  splash_end
  flush
  "$V" sysreboot
