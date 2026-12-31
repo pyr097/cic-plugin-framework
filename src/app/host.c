@@ -549,6 +549,8 @@ static unsigned char *pixels;
 static lv_color_t *draw_pixels;
 static CicFwUi *ui;
 static int dirty, dx1, dy1, dx2, dy2, drawn;
+static CicFwGfxRect changes[LV_INV_BUF_SIZE]; /* the same, one by one */
+static int change_count;                      /* -1: too many, only the box is known */
 
 /* Loaded on demand and kept out of the symbols an app can see. */
 static const CicFwGfxV1 *graphics(void)
@@ -618,6 +620,10 @@ static pid_t guard_start(void)
 
 static void changed(int x1, int y1, int x2, int y2)
 {
+    if (change_count >= 0 && change_count < LV_INV_BUF_SIZE) {
+        CicFwGfxRect *r = &changes[change_count++];
+        r->x = x1; r->y = y1; r->w = x2 - x1 + 1; r->h = y2 - y1 + 1;
+    } else change_count = -1;
     if (!dirty) { dirty = 1; dx1 = x1; dy1 = y1; dx2 = x2; dy2 = y2; return; }
     if (x1 < dx1) dx1 = x1;
     if (y1 < dy1) dy1 = y1;
@@ -725,14 +731,26 @@ static int show(int on)
 
 static int paint(uint32_t elapsed)
 {
+    static struct { unsigned frames, draw, send; } spent; /* only frames that changed something */
     int rc = 0;
+    uint32_t t0 = cfw_time_ms(), t1;
     lv_tick_inc(elapsed);
     lv_timer_handler();
+    t1 = cfw_time_ms();
     if (need_full) rc = gfx->present(overlay, pixels, (unsigned)width * 4u);
+    else if (dirty && change_count > 0 && gfx->struct_size >= CICFW_GFX_RECTS_SIZE)
+        rc = gfx->present_rects(overlay, pixels, (unsigned)width * 4u, changes, (unsigned)change_count);
     else if (dirty)
         rc = gfx->present_rect(overlay, pixels + ((size_t)dy1 * (size_t)width + (size_t)dx1) * 4u,
                                (unsigned)width * 4u, dx1, dy1, dx2 - dx1 + 1, dy2 - dy1 + 1);
-    need_full = dirty = 0;
+    if (need_full || dirty) {
+        ++spent.frames; spent.draw += t1 - t0; spent.send += cfw_time_ms() - t1;
+        if (spent.frames == 1000u) {
+            cfw_log("cfw: 1000 frames, draw %u ms, send %u ms on average", spent.draw / 1000u, spent.send / 1000u);
+            memset(&spent, 0, sizeof spent);
+        }
+    }
+    need_full = dirty = change_count = 0;
     return rc ? 4 : 0;
 }
 

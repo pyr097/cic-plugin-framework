@@ -1,6 +1,7 @@
 #ifndef CF_GFX_LMGR_H
 #define CF_GFX_LMGR_H
 #include "pixels.h"
+#include "cicfw/gfx.h"
 #define CF_GFX_CID 301
 #define CF_GFX_MAX_BUFFERS 4
 /* Private process-local interface; never crosses the public module ABI. */
@@ -19,6 +20,8 @@ typedef struct {
      * next update shows, with everything that buffer missed since it was last shown.
      * 1 something sent, 0 nothing changed, -1 error. NULL = cf_gfx_blit_rect. */
     int (*push)(void *, const unsigned char *, unsigned, int, int, int, int);
+    /* Optional, with push: several rectangles of a whole frame. */
+    int (*push_rects)(void *, const unsigned char *, unsigned, const CicFwGfxRect *, unsigned);
 } CfLmgrOps;
 typedef struct {
     const CfLmgrOps *ops;
@@ -27,6 +30,8 @@ typedef struct {
     int sid[CF_GFX_MAX_BUFFERS];
     CfGfxSurface surface[CF_GFX_MAX_BUFFERS];
 } CfLmgr;
+/* Whole frame, only these rectangles changed. Not before a full frame was shown. */
+int cf_lmgr_present_rects(CfLmgr *, const unsigned char *, unsigned, const CicFwGfxRect *, unsigned);
 int cf_lmgr_open(CfLmgr *, const CfLmgrOps *, void *, int, int);
 int cf_lmgr_present(CfLmgr *, const unsigned char *, size_t);
 /* Rectangle update; src = top-left pixel of the rectangle, rows stride apart. */

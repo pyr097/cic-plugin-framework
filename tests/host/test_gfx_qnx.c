@@ -1,5 +1,6 @@
 /* Exercise the real private backend with native GF calls replaced at its boundary. */
 #define CICFW_GFX_HOST_TEST
+#define CF_GFX_CANVAS_MARK "out/host/canvas.try"
 #include <sys/types.h>
 #include <errno.h>
 int kill(pid_t p, int signal) { (void)p; (void)signal; errno=ESRCH; return -1; }
@@ -10,6 +11,8 @@ static unsigned char target[16] __attribute__((aligned(4)));
 static void *source_pixels;
 static int target_handle, source_handle, context_handle;
 static int source_frees, target_frees, context_frees, blits, begins, ends, updates;
+static unsigned canvas[4], stale[4];
+static int canvas_handle, canvas_mode, canvas_frees, finishes; /* 0 none, 1 good, 2 DMA sees old data */
 static int fail_blit, layout; /* how GF stores a pixel: 0 as is, 1 RGBA, 2 no alpha, 3 not a byte order */
 static unsigned stored(unsigned v)
 { return layout==1 ? v<<8|v>>24 : layout==2 ? v&0xffffffu : layout==3 ? v>>1 : v; }
@@ -23,15 +26,21 @@ void gf_display_detach(void *p) { (void)p; }
 int gf_surface_attach_by_sid(void **p, void *d, unsigned sid)
 { (void)d; assert(sid==66); *p=&target_handle; return 0; }
 CfGfSurfaceInfo *gf_surface_get_info(void *p, CfGfSurfaceInfo *i)
-{ assert(p==&target_handle); i->sid=66; i->width=2; i->height=2;
+{ if(p==&canvas_handle) { i->width=2; i->height=2; i->stride=8; i->vaddr=(unsigned char *)canvas; return i; }
+  assert(p==&target_handle); i->sid=66; i->width=2; i->height=2;
   i->stride=8; i->format=0x1420; i->flags=0x1028079;
   i->vaddr=target; return i; }
 void gf_surface_free(void *p)
-{ if(p==&target_handle) ++target_frees; else { assert(p==&source_handle); ++source_frees; } }
+{ if(p==&canvas_handle) ++canvas_frees; else if(p==&target_handle) ++target_frees; else { assert(p==&source_handle); ++source_frees; } }
 int gf_surface_attach(void **p, void *d, int w, int h, int stride, unsigned fmt,
                       const void *palette, unsigned char *pixels, unsigned flags)
 { (void)d; assert(w==2 && h==2 && stride==8 && fmt==0x1420 && !palette && !flags);
   source_pixels=pixels; *p=&source_handle; return 0; }
+int gf_surface_create(void **p, void *d, int w, int h, unsigned fmt, const void *palette, unsigned flags)
+{ (void)d; assert(w==2 && h==2 && fmt==0x1420 && !palette && flags==8);
+  if(!canvas_mode) return 1;
+  *p=&canvas_handle; return 0; }
+int gf_draw_finish(void *p) { assert(p==&context_handle); ++finishes; return 0; }
 int gf_context_create(void **p) { *p=&context_handle; return 0; }
 void gf_context_free(void *p) { assert(p==&context_handle); ++context_frees; }
 int gf_context_set_surface(void *p, void *s)
@@ -40,7 +49,12 @@ int gf_draw_begin(void *p) { assert(p==&context_handle); ++begins; return 0; }
 void gf_draw_end(void *p) { assert(p==&context_handle); ++ends; }
 int gf_draw_flush(void *p) { assert(p==&context_handle); return 0; }
 int gf_draw_blit2(void *p, void *src, void *dst, int x1, int y1, int x2, int y2, int dx, int dy)
-{ assert(p==&context_handle && src==&source_handle && !dst);
+{ assert(p==&context_handle && (src==&source_handle || src==&canvas_handle) && !dst);
+  if(src==&canvas_handle) { int x,y; ++blits; /* DMA copies the bytes unchanged */
+  if(canvas_mode==2 && !finishes) memcpy(stale,canvas,sizeof stale);
+  for(y=y1;y<=y2;++y) for(x=x1;x<=x2;++x)
+      memcpy(target+(y*2+x)*4,(canvas_mode==2?stale:canvas)+y*2+x,4);
+  return 0; }
   { int x,y; assert(x1>=0 && y1>=0 && x2<=1 && y2<=1 && dx==x1 && dy==y1); ++blits;
   if(fail_blit) return 7;
   for(y=y1;y<=y2;++y) for(x=x1;x<=x2;++x) { unsigned v; memcpy(&v,(unsigned char *)source_pixels+(y*2+x)*4,4); v=stored(v); memcpy(target+(y*2+x)*4,&v,4); } }
@@ -90,6 +104,24 @@ int main(void)
         cf_qnx_gfx_finish(&q);
         assert(source_frees==1 && target_frees==1 && context_frees==1);
     }
+    /* DMA canvas: taken only when it beats the CPU and the VFB holds what was written. */
+    for (run=0; run<4; ++run) {
+        /* run 3: the mark of a try that did not end keeps a working canvas unused */
+        FILE *mark=run==3?fopen(CF_GFX_CANVAS_MARK,"w"):0;
+        if(mark) fclose(mark); else unlink(CF_GFX_CANVAS_MARK);
+        assert((run==3)==(mark!=0));
+        layout=1; canvas_mode=run==3?1:run; canvas_frees=finishes=0; host_slow_ms=50;
+        frame[0]=0xff000001u; frame[3]=0xff000004u;
+        memset(target,0x55,sizeof target);
+        assert(cf_qnx_gfx_init(&q,&w,&h)==0 && cf_qnx_lmgr_ops.map(&q,66,&s)==0);
+        assert(push(&q,0,0,2,2)==1);
+        assert(q.direct==(run==1?2:1));
+        for(k=0;k<4;++k) assert(shows(k,frame[k]));
+        frame[3]^=0xff00u; assert(push(&q,0,0,2,2)==1 && shows(3,frame[3]));
+        cf_qnx_lmgr_ops.unmap(&q,66); cf_qnx_gfx_finish(&q);
+        assert(!q.canvas && canvas_frees==(run==1||run==2?1:0));
+    }
+    unlink(CF_GFX_CANVAS_MARK);
     puts("overlay: changed runs only, direct and GF paths, new buffers and cleanup passed");
     return 0;
 }

@@ -11,6 +11,7 @@ extern "C" {
 #define CICFW_GFX_ABI_MAJOR 1u
 #define CICFW_GFX_QUERY_SYMBOL "cicfw_gfx_query"
 #define CICFW_GFX_LIBRARY "/mnt/hbdebug/cicfw/libcicfw-gfx.so"
+typedef struct { int x, y, w, h; } CicFwGfxRect;
 typedef struct CicFwGfxV1 {
     uint32_t abi_major;
     uint32_t struct_size;
@@ -28,11 +29,16 @@ typedef struct CicFwGfxV1 {
      * The first presentation after open must cover the whole overlay. */
     int (*present_rect)(void *ctx, const unsigned char *bgra, unsigned stride,
                         int x, int y, int w, int h);
+    /* Additive (CFW 0.12.5 Release 4): check struct_size >= CICFW_GFX_RECTS_SIZE first. Several rectangles
+     * of one frame in a single update. bgra is the whole frame, as in present(). */
+    int (*present_rects)(void *ctx, const unsigned char *bgra, unsigned stride,
+                         const CicFwGfxRect *rects, unsigned count);
 } CicFwGfxV1;
 /* Size of the original V1 table: what CFW 0.8.0-0.8.2 report. Validate
  * against this, not sizeof(CicFwGfxV1), to keep running on older CFW. */
 #define CICFW_GFX_BASE_SIZE offsetof(CicFwGfxV1, present_rect)
-#define CICFW_GFX_RECT_SIZE sizeof(CicFwGfxV1)
+#define CICFW_GFX_RECT_SIZE offsetof(CicFwGfxV1, present_rects)
+#define CICFW_GFX_RECTS_SIZE sizeof(CicFwGfxV1)
 typedef const CicFwGfxV1 *(*CicFwGfxQueryFn)(void);
 const CicFwGfxV1 *cicfw_gfx_query(void);
 #ifdef __cplusplus

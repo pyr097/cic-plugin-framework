@@ -4,6 +4,21 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.5 Release 4
+
+Changes since 0.12.5 Release 3.
+
+- **Faster drawing for the full-screen apps.** CFW now also tries to let the graphics chip of the CIC copy the picture. It measures each way on
+  the first picture, checks that the picture arrived correctly, and keeps the fastest. If the new way is slower or wrong on a CIC, it
+  draws as before.
+- If the new way ever ends an app, it is not tried again on that CIC (the file `data/gfx-canvas.try` stays).
+- When several small areas change, only those are compared with the screen, and no longer everything between them. New `present_rects` in
+  [`gfx.h`](../include/cicfw/gfx.h); older apps work unchanged.
+- The app log tells which way was chosen (`overlay path:`) and, every 1000 pictures, how long they took.
+- By [tdottlaps](https://github.com/tdottlaps/cic-plugin-framework). Tested on a PC, not in a car yet.
+
+**Unchanged:** everything else. Apps need no changes.
+
 ## 0.12.5 Release 3
 
 Changes since 0.12.5 Release 2.

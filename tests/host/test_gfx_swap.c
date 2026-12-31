@@ -1,6 +1,7 @@
 /* Two VFBs that swap on every UpdateVfb, as the car's layer manager does: only the hidden
  * one may be written, and the one in front must always show the newest frame. */
 #define CICFW_GFX_HOST_TEST
+#define CF_GFX_CANVAS_MARK "out/host/canvas.try"
 #include <sys/types.h>
 #include <errno.h>
 int kill(pid_t p, int signal) { (void)p; (void)signal; errno = ESRCH; return -1; }
@@ -27,6 +28,9 @@ CfGfSurfaceInfo *gf_surface_get_info(void *p, CfGfSurfaceInfo *i)
 void gf_surface_free(void *p) { (void)p; }
 int gf_surface_attach(void **p, void *d, int w, int h, int stride, unsigned f, const void *c, unsigned char *px, unsigned fl)
 { (void)d; (void)w; (void)h; (void)stride; (void)f; (void)c; (void)fl; staging = px; *p = &source_; return 0; }
+int gf_surface_create(void **p, void *d, int w, int h, unsigned f, const void *c, unsigned fl)
+{ (void)p; (void)d; (void)w; (void)h; (void)f; (void)c; (void)fl; return 1; }
+int gf_draw_finish(void *p) { (void)p; return 0; }
 int gf_context_create(void **p) { static int n; *p = &context_[n++ & 1]; return 0; }
 void gf_context_free(void *p) { (void)p; }
 int gf_context_set_surface(void *p, void *s) { bound[(int *)p - context_] = s == &vfb[1]; return 0; }
@@ -89,6 +93,30 @@ int main(void)
             assert(!memcmp(vfb[front].px, frame, sizeof frame)); /* newest frame, never an old one */
             assert(!memcmp(vfb[swaps ? !front : front].px, before.px, sizeof before.px)); /* the shown one is not touched */
         }
+        assert(!q.all);
+        stop();
+    }
+    /* Several rectangles of one frame: one swap, the same picture. */
+    for (gf = 0; gf < 2; ++gf) {
+        start(gf);
+        for (n = 0; n < 400; ++n) {
+            CicFwGfxRect r[4];
+            for (k = 0; k < 4; ++k) {
+                r[k].x = rand() % W; r[k].y = rand() % H;
+                r[k].w = 1 + rand() % (W - r[k].x) / 4; r[k].h = 1 + rand() % (H - r[k].y) / 4;
+                if ((n + k) % 3) fill(r[k].x, r[k].y, r[k].w, r[k].h, 0xff000000u | (unsigned)(rand() % 5) * 0x303030u);
+            }
+            before = vfb[front];
+            swaps = 0;
+            assert(cf_lmgr_present_rects(&l, (const unsigned char *)frame, W * 4, r, 4) == 0 && swaps <= 1);
+            assert(!memcmp(vfb[front].px, frame, sizeof frame));
+            assert(!memcmp(vfb[swaps ? !front : front].px, before.px, sizeof before.px));
+            /* Mixed with the single rectangle of older apps. */
+            if (n % 7 == 0) { fill(9, 9, 80, 40, 0xff000000u | (unsigned)n); assert(present(9, 9, 80, 40) == 0);
+                              assert(!memcmp(vfb[front].px, frame, sizeof frame)); }
+        }
+        { CicFwGfxRect bad = {W - 2, 0, 3, 1};
+          assert(cf_lmgr_present_rects(&l, (const unsigned char *)frame, W * 4, &bad, 1) != 0); }
         assert(!q.all);
         stop();
     }

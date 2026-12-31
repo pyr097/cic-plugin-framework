@@ -21,7 +21,7 @@ static int update_(void *u, int c)
 static int show_(void *u, int c)
 { (void)u; if (c == 256) { ++restores; return fail_at == 7 ? -1 : 0; }
   assert(c == 301); return fail_at == 6 ? -1 : 0; }
-static const CfLmgrOps ops = {connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_, 0};
+static const CfLmgrOps ops = {connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_, 0, 0};
 static void reset(int f)
 { fail_at = f; phase = maps = unmaps = updates = restores = disconnects = registrations = 0;
   memset(buffers, 0, sizeof buffers); }

@@ -48,7 +48,7 @@ def compile_sources(host, dependency, sources):
     out = ROOT / ('out/gfx-host' if host else 'out/gfx-build')
     out.mkdir(parents=True, exist_ok=True)
     flags = ['-std=gnu99', '-Os', '-Wall', '-DLV_CONF_INCLUDE_SIMPLE',
-             '-I' + str(ROOT / 'src/gfx'), '-I' + str(ROOT / 'src'), '-I' + str(dependency)]
+             '-I' + str(ROOT / 'src/gfx'), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'include'), '-I' + str(dependency)]
     if not host:
         flags += ['-m4', '-ml', '-D_QNX_SOURCE']
     own = OWN + ([] if host else ['src/gfx/qnx_backend.c', 'src/gfx/main.c'])

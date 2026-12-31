@@ -71,6 +71,23 @@ static int shared_earlier(const CfLmgr *l, int i)
     for (j = 0; j < i; ++j) if (l->surface[j].pixels == l->surface[i].pixels) return 1;
     return 0;
 }
+int cf_lmgr_present_rects(CfLmgr *l, const unsigned char *p, unsigned stride, const CicFwGfxRect *r, unsigned n)
+{
+    int pass, before;
+    unsigned i;
+    if (!l->registered || !l->show_attempted || !l->ops->push_rects || !p || !r || !n || stride < (unsigned)l->width * 4u) return -1;
+    for (i = 0; i < n; ++i)
+        if (r[i].x < 0 || r[i].y < 0 || r[i].w < 1 || r[i].h < 1 || r[i].x >= l->width || r[i].y >= l->height ||
+            r[i].w > l->width - r[i].x || r[i].h > l->height - r[i].y) return -1;
+    for (pass = 0; pass <= CF_GFX_MAX_BUFFERS; ++pass) {
+        int sent = l->ops->push_rects(l->user, p, stride, r, n);
+        if (sent <= 0) return sent;
+        before = l->count;
+        if (l->ops->update(l->user, CF_GFX_CID) != 0 || collect(l) != 0) return -1;
+        if (before == l->count) return 0;
+    }
+    return -1;
+}
 int cf_lmgr_present_rect(CfLmgr *l, const unsigned char *p, unsigned stride,
                          int x, int y, int w, int h)
 {

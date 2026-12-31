@@ -61,6 +61,12 @@ static int sdk_present_rect(void *ctx,const unsigned char *p,unsigned stride,
     if (ctx!=&S || !S.live || !p || stride>1048576u) return -1;
     return cf_lmgr_present_rect(&S.layer,p,stride,x,y,w,h);
 }
+static int sdk_present_rects(void *ctx,const unsigned char *p,unsigned stride,
+                             const CicFwGfxRect *rects,unsigned count)
+{
+    if (ctx!=&S || !S.live || !p || stride>1048576u) return -1;
+    return cf_lmgr_present_rects(&S.layer,p,stride,rects,count);
+}
 static int sdk_close(void *ctx)
 {
     int rc;
@@ -88,5 +94,5 @@ static int sdk_restore(void)
     return rc;
 }
 static const CicFwGfxV1 api={CICFW_GFX_ABI_MAJOR,sizeof(CicFwGfxV1),
-    sdk_open,sdk_present,sdk_close,sdk_restore,sdk_present_rect};
+    sdk_open,sdk_present,sdk_close,sdk_restore,sdk_present_rect,sdk_present_rects};
 const CicFwGfxV1 *cicfw_gfx_query(void) { return &api; }

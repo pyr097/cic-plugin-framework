@@ -16,6 +16,8 @@ int cf_lmgr_open(CfLmgr *l,const CfLmgrOps *o,void *q,int w,int h)
 int cf_lmgr_present(CfLmgr *l,const unsigned char *p,size_t n)
 { (void)l; assert(n==16); assert(p[0]==1&&p[8]==2); ++presents; return fail_present?-1:0; }
 static int rects;
+int cf_lmgr_present_rects(CfLmgr *l,const unsigned char *p,unsigned stride,const CicFwGfxRect *r,unsigned n)
+{(void)l;(void)p;(void)stride;(void)r;(void)n;return 0;}
 int cf_lmgr_present_rect(CfLmgr *l,const unsigned char *p,unsigned stride,int x,int y,int w,int h)
 { (void)l; assert(p[0]==2 && stride==12 && x==0 && y==1 && w==1 && h==1); ++rects; return 0; }
 int cf_lmgr_close(CfLmgr *l) { (void)l; ++closed; return fail_close?-1:0; }
@@ -31,7 +33,7 @@ int main(void)
     assert(api->open(&other,&w,&h)!=0 && other==0);
     assert(api->present(ctx,frame,7)!=0);
     assert(api->present(ctx,frame,12)==0 && presents==1);
-    assert(api->struct_size>=CICFW_GFX_RECT_SIZE && api->present_rect);
+    assert(api->struct_size>=CICFW_GFX_RECTS_SIZE && api->present_rect && api->present_rects);
     assert(api->present_rect(0,frame+12,12,0,1,1,1)!=0 && rects==0);
     assert(api->present_rect(ctx,frame+12,12,0,1,1,1)==0 && rects==1);
     fail_present=1; assert(api->present(ctx,frame,12)!=0);

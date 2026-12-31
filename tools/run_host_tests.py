@@ -51,6 +51,8 @@ def main() -> int:
         if name == "test_plugins":
             extra = ["-Wno-pedantic"]  # cic_hmi.c convierte dlsym a punteros a función
         libs = ["-lws2_32"] if os.name == "nt" and name in ("test_moip_diag", "moipq") else []
+        if name == "test_gfx_swap" and os.name != "nt":
+            libs = ["-lm"]
         if name in ("test_moip_diag", "moipq"):
             extra = ["-std=gnu99"] if os.name != "nt" else []
         if name in ("cfwdiagd", "diagc_tool"):

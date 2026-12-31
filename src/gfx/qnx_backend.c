@@ -11,7 +11,12 @@
 #include <signal.h>
 #include <unistd.h>
 #ifndef CICFW_GFX_HOST_TEST
+#include <dlfcn.h>
 #include <sys/mman.h>
+#endif
+
+#ifdef CICFW_GFX_HOST_TEST
+static unsigned host_slow_ms; /* added to the CPU and GF times: the host is too fast to differ */
 #endif
 
 /* The staging image is read by GF's blitter, not by the CPU: SH4 data cache is
@@ -89,6 +94,32 @@ extern int gf_draw_begin(void *);
 extern void gf_draw_end(void *);
 extern int gf_draw_flush(void *);
 extern int gf_draw_blit2(void *, void *, void *, int, int, int, int, int, int);
+#define CANVAS_FLAGS 8u /* physically contiguous: the driver copies it by DMA */
+/* Left behind by a canvas try that did not end (the renderer died in it): no more tries. */
+#ifndef CF_GFX_CANVAS_MARK
+#define CF_GFX_CANVAS_MARK "/mnt/hbdebug/cicfw/data/gfx-canvas.try"
+#endif
+/* Looked up at run time: a libgf without them must still load this library. */
+typedef int (*CfSurfaceCreate)(void **, void *, int, int, unsigned, const void *, unsigned);
+typedef int (*CfDrawFinish)(void *);
+static CfSurfaceCreate surface_create;
+static CfDrawFinish draw_finish;
+#ifdef CICFW_GFX_HOST_TEST
+extern int gf_surface_create(void **, void *, int, int, unsigned, const void *, unsigned);
+extern int gf_draw_finish(void *);
+static int canvas_calls(void) { surface_create = gf_surface_create; draw_finish = gf_draw_finish; return 1; }
+#else
+static int canvas_calls(void)
+{
+    void *lib = dlopen("libgf.so.1", RTLD_NOW), *create, *finish;
+    if (!lib) return 0;
+    create = dlsym(lib, "gf_surface_create");
+    finish = dlsym(lib, "gf_draw_finish");
+    memcpy(&surface_create, &create, sizeof create); /* gcc 3.3 refuses the cast */
+    memcpy(&draw_finish, &finish, sizeof finish);
+    return create && finish;
+}
+#endif
 #include <time.h>
 extern int lmgrComponentConnect(void);
 extern int lmgrComponentDisconnect(void);
@@ -178,12 +209,13 @@ static unsigned to_vfb(const CfQnxGfx *q, unsigned v)
         out |= (q->order[k] < 4 ? (v >> (q->order[k] * 8u)) & 255u : q->fixed[k]) << (k * 8u);
     return out;
 }
-static void cpu_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+/* The rectangle of what VFB i holds, in VFB byte order, to dst (the pixel at x,y). */
+static void copy_rect(CfQnxGfx *q, int i, unsigned char *dst, unsigned stride, int x, int y, int w, int h)
 {
     int row, n;
     int same = !memcmp(q->order, "\0\1\2\3", 4), turned = !memcmp(q->order, "\3\0\1\2", 4);
     for (row = y; row < y + h; ++row) {
-        volatile unsigned *d = vfb_pixel(q, i, x, row);
+        volatile unsigned *d = (unsigned *)(dst + (size_t)(row - y) * stride);
         const unsigned *s = image_pixel(q, i, x, row);
         if (turned) {
             for (n = w; n--; ++s) *d++ = *s << 8 | *s >> 24;
@@ -198,15 +230,87 @@ static void cpu_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
         while (n--) *d++ = *s++;
     }
 }
-static int gf_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+static void cpu_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+{
+    copy_rect(q, i, (unsigned char *)vfb_pixel(q, i, x, y), q->dstride[i], x, y, w, h);
+}
+static int blit(CfQnxGfx *q, int i, void *source, int x, int y, int w, int h)
 {
     int rc;
     if (gf_draw_begin(q->contexts[i]) != 0) return -1;
-    rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, x, y, x + w - 1, y + h - 1, x, y);
+    rc = gf_draw_blit2(q->contexts[i], source, 0, x, y, x + w - 1, y + h - 1, x, y);
     if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
+    /* The canvas is written again right after: wait until the copy has ended. */
+    if (rc == 0 && source == q->canvas) rc = draw_finish(q->contexts[i]);
     gf_draw_end(q->contexts[i]);
     if (rc != 0) { fprintf(stderr, "GF blit/flush failed: %d\n", rc); return -1; }
     return 0;
+}
+static int gf_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+{
+    return blit(q, i, q->sources[i], x, y, w, h);
+}
+static unsigned *canvas_pixel(const CfQnxGfx *q, int x, int y)
+{
+    return (unsigned *)(q->cvaddr + (size_t)y * q->cstride + (size_t)x * 4u);
+}
+static int canvas_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+{
+    unsigned t0 = clock_ms(), t1;
+    int rc;
+    copy_rect(q, i, (unsigned char *)canvas_pixel(q, x, y), q->cstride, x, y, w, h);
+    t1 = clock_ms();
+    rc = blit(q, i, q->canvas, x, y, w, h);
+    q->stat_copy += t1 - t0;
+    q->stat_send += clock_ms() - t1;
+    return rc;
+}
+static void canvas_free(CfQnxGfx *q)
+{
+    if (q->canvas) gf_surface_free(q->canvas);
+    q->canvas = 0; q->cvaddr = 0;
+}
+/* 1 when sampled VFB pixels are what VFB i should hold, xor flip. */
+static int shows_image(const CfQnxGfx *q, int i, int w, int h, unsigned flip)
+{
+    int col, row;
+    for (row = 0; row < h; row += 3) for (col = 0; col < w; col += 7)
+        if (*(volatile unsigned *)vfb_pixel(q, i, col, row) != (to_vfb(q, *image_pixel(q, i, col, row)) ^ flip))
+            return 0;
+    return 1;
+}
+/* Time the top rows of the frame through a canvas copied by DMA: 0 when read back right. The DMA
+ * reads memory, not the CPU cache, so a changed copy sent right after must arrive as well. */
+static int canvas_probe(CfQnxGfx *q, int i, int rows, unsigned *ms)
+{
+    CfGfSurfaceInfo info;
+    int w = q->master_w < 64 ? q->master_w : 64, h = rows < 16 ? rows : 16, x, y;
+    unsigned t0;
+    if (surface_create(&q->canvas, q->dev, q->master_w, q->master_h, 0x1420u, 0, CANVAS_FLAGS) != 0) {
+        q->canvas = 0; return -1;
+    }
+    memset(&info, 0, sizeof info);
+    if (!gf_surface_get_info(q->canvas, &info) || !info.vaddr || ((size_t)info.vaddr & 3u) || (info.stride & 3u) ||
+        info.width != q->master_w || info.height != q->master_h || info.stride < (unsigned)q->master_w * 4u) return -1;
+    q->cvaddr = info.vaddr; q->cstride = info.stride;
+    t0 = clock_ms();
+    if (canvas_rect(q, i, 0, 0, q->master_w, rows) != 0) return -1;
+    *ms = clock_ms() - t0;
+    if (!shows_image(q, i, q->master_w, rows, 0)) return -1;
+    for (y = 0; y < h; ++y) for (x = 0; x < w; ++x) *canvas_pixel(q, x, y) = ~to_vfb(q, *image_pixel(q, i, x, y));
+    if (blit(q, i, q->canvas, 0, 0, w, h) != 0 || !shows_image(q, i, w, h, 0xffffffffu)) return -1;
+    return canvas_rect(q, i, 0, 0, w, h) == 0 && shows_image(q, i, w, h, 0) ? 0 : -1;
+}
+static int canvas_try(CfQnxGfx *q, int i, int rows, unsigned *ms)
+{
+    int rc, fd;
+    if (!canvas_calls()) return -1;
+    fd = open(CF_GFX_CANVAS_MARK, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) { fprintf(stderr, "canvas not tried: %s (%d)\n", CF_GFX_CANVAS_MARK, errno); return -1; }
+    close(fd);
+    rc = canvas_probe(q, i, rows, ms);
+    unlink(CF_GFX_CANVAS_MARK);
+    return rc;
 }
 static void to_master(CfQnxGfx *q, int i, int x, int y, int w, int h)
 {
@@ -240,11 +344,12 @@ static int learn_order(CfQnxGfx *q, int i)
 }
 /* Car 2026-12-22: staging + GF blit takes ~1 s per full frame (GF reads the uncached
  * staging in software). CPU writes to the VFB showed the right colours in the car
- * (2026-12-13). Time both on the first frame, before it is shown, and keep the faster. */
+ * (2026-12-13). A canvas from gf_surface_create is copied by DMA instead (about 38 MB/s on
+ * another CIC). Time them on the first frame, before it is shown, and keep the fastest. */
 static int choose_path(CfQnxGfx *q, int i)
 {
     int rows = q->master_h / 2, y, x, ok = 1;
-    unsigned t0, cpu, gf;
+    unsigned t0, cpu, gf, dma = 0;
     q->direct = -1;
     if (!q->dvaddr[i] || q->dformat[i] != 0x1420u || ((size_t)q->dvaddr[i] & 3u) ||
         (q->dstride[i] & 3u) || q->dstride[i] < (unsigned)q->master_w * 4u || rows < 1) return 0;
@@ -256,13 +361,22 @@ static int choose_path(CfQnxGfx *q, int i)
     for (y = 0; y < rows; y += 16) for (x = 0; x < q->master_w; x += 64)
         if (*(volatile unsigned *)vfb_pixel(q, i, x, y) != to_vfb(q, *image_pixel(q, i, x, y))) ok = 0;
     cpu = clock_ms() - t0;
+#ifdef CICFW_GFX_HOST_TEST
+    cpu += host_slow_ms;
+#endif
     t0 = clock_ms();
     to_master(q, i, 0, rows, q->master_w, rows);
     if (gf_rect(q, i, 0, rows, q->master_w, rows) != 0) return -1;
     gf = clock_ms() - t0;
+#ifdef CICFW_GFX_HOST_TEST
+    gf += host_slow_ms;
+#endif
     if (ok && cpu <= gf) q->direct = 1;
-    fprintf(stderr, "overlay path: %s (%d rows: cpu=%u ms gf=%u ms readback=%s)\n",
-            q->direct == 1 ? "direct" : "GF blit", rows, cpu, gf, ok ? "ok" : "differs");
+    if (canvas_try(q, i, rows, &dma) == 0 && dma < (q->direct == 1 ? cpu : gf)) q->direct = 2;
+    fprintf(stderr, "overlay path: %s (%d rows: cpu=%u ms gf=%u ms readback=%s canvas=%s %u ms)\n",
+            q->direct == 1 ? "direct" : q->direct == 2 ? "canvas" : "GF blit", rows, cpu, gf,
+            ok ? "ok" : "differs", q->cvaddr ? "made" : "none", dma);
+    if (q->direct != 2) canvas_free(q);
     return 0;
 }
 #ifdef CICFW_GFX_HOST_TEST
@@ -273,6 +387,8 @@ static int send_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
 #ifdef CICFW_GFX_HOST_TEST
     sent_pixels += (unsigned long)w * (unsigned long)h;
 #endif
+    q->stat_pixels += (unsigned long)w * (unsigned long)h;
+    if (q->direct == 2) return canvas_rect(q, i, x, y, w, h);
     if (q->direct == 1 && q->dvaddr[i] && q->dformat[i] == 0x1420u) { cpu_rect(q, i, x, y, w, h); return 0; }
     to_master(q, i, x, y, w, h);
     return gf_rect(q, i, x, y, w, h);
@@ -287,18 +403,18 @@ static void widen(CfQnxGfx *q, int i, int row, int first, int last)
     if (c[0] > first) c[0] = (short)first;
     if (c[1] < last) c[1] = (short)last;
 }
-/* Bring VFB i to the newest frame: src inside the rectangle, the last written VFB outside. */
-static int write_buffer(CfQnxGfx *q, int i, const unsigned char *src, unsigned stride, int x, int y, int w, int h)
+/* Bring VFB i to the newest frame: src inside the box, the last written VFB outside. */
+static int write_buffer(CfQnxGfx *q, int i, const unsigned char *src, unsigned stride, const CicFwGfxRect *box)
 {
     int row, top = 0, left = 0, right = 0, rows = 0;
     for (row = 0; row < q->master_h; ++row) {
         short *c = q->span[i] + row * 2;
         unsigned *d = image_pixel(q, i, 0, row);
         const unsigned *o = image_pixel(q, q->newest, 0, row);
-        const unsigned *s = row >= y && row < y + h ? (const unsigned *)(src + (size_t)(row - y) * stride) : 0;
+        const unsigned *s = row >= box->y && row < box->y + box->h ? (const unsigned *)(src + (size_t)(row - box->y) * stride) : 0;
         int first = -1, last = -1, at;
         for (at = c[0]; at <= c[1]; ++at) {
-            unsigned v = s && at >= x && at < x + w ? s[at - x] : o[at];
+            unsigned v = s && at >= box->x && at < box->x + box->w ? s[at - box->x] : o[at];
             if (v == d[at]) continue;
             d[at] = v;
             if (q->fresh[i]) continue;
@@ -333,15 +449,18 @@ static int write_buffer(CfQnxGfx *q, int i, const unsigned char *src, unsigned s
     }
     return 0;
 }
-/* Page changes and moving gauges repaint large areas that mostly keep their pixels:
+/* src is the picture of the box; only the rectangles in it, in screen coordinates, may have changed.
+ * Page changes and moving gauges repaint large areas that mostly keep their pixels:
  * send only the runs that differ. */
-static int push_(void *u, const unsigned char *src, unsigned stride, int x, int y, int w, int h)
+static int frame_(void *u, const unsigned char *src, unsigned stride, const CicFwGfxRect *box,
+                  const CicFwGfxRect *rect, unsigned count)
 {
     CfQnxGfx *q = u;
     int row, i, target = -1, sent = 0, whole;
-    if (!q->master || ((size_t)src & 3u) || (stride & 3u) || x < 0 || y < 0 || w < 1 || h < 1 ||
-        x + w > q->master_w || y + h > q->master_h) return -1;
-    whole = w == q->master_w && h == q->master_h;
+    unsigned t0 = clock_ms(), n;
+    if (!q->master || ((size_t)src & 3u) || (stride & 3u) || box->x < 0 || box->y < 0 || box->w < 1 || box->h < 1 ||
+        box->x + box->w > q->master_w || box->y + box->h > q->master_h) return -1;
+    whole = box->w == q->master_w && box->h == q->master_h;
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
         if (q->sid[i] == q->hidden) target = i;
         if (q->fresh[i]) {
@@ -354,8 +473,9 @@ static int push_(void *u, const unsigned char *src, unsigned stride, int x, int 
         if (!whole) return -1; /* nothing to complete a partial frame with */
         for (i = 0; !q->handles[i]; ++i) ;
         q->newest = i;
-    } else for (row = 0; row < h; ++row) {
-        const unsigned *s = (const unsigned *)(src + (size_t)row * stride);
+    } else for (n = 0; n < count; ++n) for (row = 0; row < rect[n].h; ++row) {
+        int x = rect[n].x, y = rect[n].y, w = rect[n].w;
+        const unsigned *s = (const unsigned *)(src + (size_t)(y - box->y + row) * stride) + (x - box->x);
         const unsigned *d = image_pixel(q, q->newest, x, y + row);
         int first = 0, last = w - 1;
         if (!memcmp(s, d, (size_t)w * 4u)) continue;
@@ -367,17 +487,58 @@ static int push_(void *u, const unsigned char *src, unsigned stride, int x, int 
     }
     if (q->all) for (i = 0; !sent && i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i])
         for (row = 0; row < q->master_h; ++row) if (q->span[i][row * 2 + 1] >= 0) { sent = 1; break; }
+    q->stat_find += clock_ms() - t0;
     if (!sent) return 0;
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i)
         if (q->handles[i] && (q->all || i == target)) {
-            if (write_buffer(q, i, src, stride, x, y, w, h) != 0) return -1;
+            if (write_buffer(q, i, src, stride, box) != 0) return -1;
             if (!q->all) q->newest = i;
         }
     if (q->all) for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) q->newest = i;
     q->written = q->hidden;
     return 1;
 }
-static int update_(void *u, int c) { (void)u; return lmgrUpdateVfb(c); }
+static int push_rects_in(void *u, const unsigned char *src, unsigned stride, const CicFwGfxRect *box,
+                         const CicFwGfxRect *rect, unsigned count)
+{
+    CfQnxGfx *q = u;
+    unsigned t0 = clock_ms(), ms;
+    int rc = frame_(u, src, stride, box, rect, count);
+    if (rc != 1) return rc;
+    ms = clock_ms() - t0;
+    q->stat_ms += ms;
+    if (ms > q->stat_max) q->stat_max = ms;
+    if (++q->stat_pushes == 1000u) {
+        fprintf(stderr, "overlay: 1000 updates, avg %u ms, max %u ms, %lu kpx each; total ms: find=%u copy=%u send=%u swap=%u\n",
+                q->stat_ms / 1000u, q->stat_max, q->stat_pixels / 1000000ul,
+                q->stat_find, q->stat_copy, q->stat_send, q->stat_swap);
+        q->stat_pushes = q->stat_ms = q->stat_max = 0;
+        q->stat_find = q->stat_copy = q->stat_send = q->stat_swap = 0;
+        q->stat_pixels = 0;
+    }
+    return rc;
+}
+static int push_(void *u, const unsigned char *src, unsigned stride, int x, int y, int w, int h)
+{
+    CicFwGfxRect box;
+    box.x = x; box.y = y; box.w = w; box.h = h;
+    return push_rects_in(u, src, stride, &box, &box, 1);
+}
+static int push_rects_(void *u, const unsigned char *src, unsigned stride, const CicFwGfxRect *rect, unsigned count)
+{
+    const CfQnxGfx *q = u;
+    CicFwGfxRect box;
+    box.x = box.y = 0; box.w = q->master_w; box.h = q->master_h;
+    return push_rects_in(u, src, stride, &box, rect, count);
+}
+static int update_(void *u, int c)
+{
+    CfQnxGfx *q = u;
+    unsigned t0 = clock_ms();
+    int rc = lmgrUpdateVfb(c);
+    q->stat_swap += clock_ms() - t0;
+    return rc;
+}
 static int show_(void *u, int c)
 {
     CfQnxGfx *q = u;
@@ -461,13 +622,14 @@ static void unmap_(void *user, int sid)
         if (q->newest == i) q->newest = -1;
         for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) return;
         staging_free(q->master, q->master_w, q->master_h); q->master = 0;
+        canvas_free(q);
         q->direct = 0;
         q->hidden = q->written = q->all = q->swaps = 0; return;
     }
 }
 const CfLmgrOps cf_qnx_lmgr_ops = {
     connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_,
-    push_
+    push_, push_rects_
 };
 int cf_qnx_gfx_init(CfQnxGfx *q, int *w, int *h)
 {
@@ -492,6 +654,7 @@ void cf_qnx_gfx_finish(CfQnxGfx *q)
         unmap_(q, q->sid[i]);
     }
     staging_free(q->master, q->master_w, q->master_h); q->master = 0;
+    canvas_free(q);
     if (q->display) { gf_display_detach(q->display); q->display = 0; }
     if (q->dev) { gf_dev_detach(q->dev); q->dev = 0; }
 }

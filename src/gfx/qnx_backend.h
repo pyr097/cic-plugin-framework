@@ -12,7 +12,14 @@ typedef struct {
     unsigned char *dvaddr[CF_GFX_MAX_BUFFERS + 1];
     unsigned dstride[CF_GFX_MAX_BUFFERS + 1], dformat[CF_GFX_MAX_BUFFERS + 1];
     unsigned char fresh[CF_GFX_MAX_BUFFERS + 1]; /* has none of the earlier frames */
-    int direct;            /* 0 not measured, 1 CPU writes to the VFB, -1 GF blit from master */
+    int direct;            /* 0 not measured, 1 CPU writes to the VFB, 2 DMA from the canvas,
+                              -1 GF blit from master */
+    void *canvas;          /* host memory the graphics chip reads by DMA */
+    unsigned char *cvaddr;
+    unsigned cstride;
+    unsigned stat_pushes, stat_ms, stat_max;
+    unsigned stat_find, stat_copy, stat_send, stat_swap; /* ms of the parts, for the log */
+    unsigned long stat_pixels;
     /* Byte k of a VFB pixel is byte order[k] of our BGRA pixel, or fixed[k] if order[k] is 4. */
     unsigned char order[4], fixed[4];
     unsigned char *image[CF_GFX_MAX_BUFFERS + 1]; /* cached copy of what each VFB holds */

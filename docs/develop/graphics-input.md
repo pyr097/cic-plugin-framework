@@ -81,7 +81,7 @@ How HmiMain 9283417A delivers them:
 ## Graphics library, separate process
 
 Resolve `CICFW_GFX_QUERY_SYMBOL` with dlopen(host->gfx_library) in the renderer.
-Validate `abi_major=1`, `struct_size>=sizeof(CicFwGfxV1)` and non-NULL callbacks.
+Validate `abi_major=1`, `struct_size>=CICFW_GFX_BASE_SIZE` and non-NULL callbacks.
 Never load the provider in HmiMain. It does not depend on LVGL: any renderer
 that delivers BGRA8888 can use it. All its calls on a single thread.
 
@@ -89,6 +89,8 @@ that delivers BGRA8888 can use it. All its calls on a single thread.
   real dimensions. It does not show the layer until the first presentation.
 - `present(ctx,bgra,stride)`: full BGRA8888 frame, stride>=w*4 and <=1 MiB.
   It copies borrowed memory before returning; GF manages buffers and conversion.
+- `present_rects(ctx,bgra,stride,rects,count)` (0.12.5 Release 4, check `CICFW_GFX_RECTS_SIZE`): the whole frame and the
+  areas of it that changed, shown in one update. Only those areas are compared with the screen.
 - `close(ctx)`: restores the HMI and frees resources; invalidates ctx even on failure.
   If cleanup is not confirmed, it keeps the lock/receipt for recovery.
 - `restore()`: another process can only recover a dead owner with a valid

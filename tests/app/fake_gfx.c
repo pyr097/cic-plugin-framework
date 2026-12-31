@@ -10,5 +10,7 @@ static int g_close(void *c) { (void)c; put("close"); return 0; }
 static int g_restore(void) { put("restore"); return 0; }
 static int g_rect(void *c, const unsigned char *p, unsigned s, int x, int y, int w, int h)
 { (void)c; (void)p; (void)s; if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 800 || y + h > 480) put("BAD"); return 0; }
-static const CicFwGfxV1 gfx = {1, sizeof gfx, g_open, g_present, g_close, g_restore, g_rect};
+static int g_rects(void *c, const unsigned char *p, unsigned s, const CicFwGfxRect *r, unsigned n)
+{ unsigned i; for (i = 0; i < n; ++i) g_rect(c, p, s, r[i].x, r[i].y, r[i].w, r[i].h); return 0; }
+static const CicFwGfxV1 gfx = {1, sizeof gfx, g_open, g_present, g_close, g_restore, g_rect, g_rects};
 const CicFwGfxV1 *cicfw_gfx_query(void) { return &gfx; }
