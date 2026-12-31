@@ -47,7 +47,8 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - The manager has no Open button: apps open from their own BMW menu entry. The [BMW list](#app-manager), still available, has one.
 
 The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
-made for CFW 0.12.0 need no changes. This version is tested on a PC and in a car.
+made for CFW 0.12.0 need no changes. This version is tested on a PC and in a car. Compatibility with other cars and CIC versions comes from the
+original project.
 
 ## Highlights
 
