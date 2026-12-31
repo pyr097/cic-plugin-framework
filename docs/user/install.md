@@ -9,6 +9,9 @@
 
 ## Install or update
 
+**Recommended:** let [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite) make the stick. It is a Windows app that downloads the latest version, erases the
+stick, puts CFW and the apps you choose on it, and makes the uninstall stick too. Then go on with step 3 below. By hand:
+
 1. Download `CFW-<version>-usb.zip` from the [latest release](https://github.com/pyr097/cic-plugin-framework/releases/latest) (or build it, see the [README](../../README.md#building)).
 2. Extract the **whole** ZIP at the root of the stick. It contains:
 

@@ -12,6 +12,9 @@ control units.
 
 ![App manager, installed apps](docs/images/manager-installed.png)
 
+> [!TIP]
+> **Recommended way to install:** [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite), a Windows app that makes the USB stick for you. [How](#recommended-bmw-cic-usb-suite)
+
 **See what it can run:** Live Monitor and xDrive, in [apps for CFW](#apps-for-cfw).
 
 ## What's new:
@@ -123,14 +126,32 @@ own, apart from CFW.
 
 ## Installation
 
-1. Code `REMOTE_HMI=aktiv` in the HMI (without it the CIC shows no plugin menus).
-2. Extract `CFW-<version>-usb.zip` of the [latest release](https://github.com/pyr097/cic-plugin-framework/releases/latest) at the root of a FAT32 stick.
-3. Insert it with the CIC running. The CIC reboots when done.
-4. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
+Needs `REMOTE_HMI=aktiv` coded in the HMI. Without it the CIC shows no plugin menus.
+
+### Recommended: BMW CIC USB Suite
+
+[BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite) is a free app for Windows 10 and 11 that makes the stick for you, always with the latest
+version. Nothing to extract, and nothing to install on the PC.
+
+[![USB Suite: CFW with Live Monitor and xDrive](https://raw.githubusercontent.com/pyr097/bmw-cic-usb-suite/main/docs/images/install.png)](https://github.com/pyr097/bmw-cic-usb-suite)
+
+1. **[Download BMW-CIC-USB-Suite.exe](https://github.com/pyr097/bmw-cic-usb-suite/releases/latest/download/BMW-CIC-USB-Suite.exe)** and open it. If Windows says it protected your PC, press
+   **More info > Run anyway**: the app is not signed.
+2. Choose **CFW + Plugins** and turn **Live Monitor** and **xDrive** on or off. CFW is always included.
+3. Insert a USB stick, tick the red box and press **Erase and make stick**. **Everything on the stick is erased.**
+4. With the CIC fully started, insert the stick and leave it in until the CIC restarts by itself. Then open **Settings > CFW**.
+
+To remove CFW, make a stick in the **Uninstall** tab of the app. You choose whether the apps and their data go too.
+
+### By hand, with the ZIP
+
+1. Extract `CFW-<version>-usb.zip` of the [latest release](https://github.com/pyr097/cic-plugin-framework/releases/latest) at the root of a FAT32 stick.
+2. Insert it with the CIC running. The CIC reboots when done.
+3. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
    Add, update or remove apps later in **Settings > CFW**.
 
-5. Updating from CFW 0.12.x, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
-   that version back.
+Updating from CFW 0.12.x, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
+that version back.
 
 Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-cfw.md)
 
