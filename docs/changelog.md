@@ -4,6 +4,16 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.5 Release 3
+
+Changes since 0.12.5 Release 2.
+
+- **The USB installer checks the free space on the hard disk of the CIC first.** When it was full, the installation failed with only
+  `ERROR 82`. Now nothing is changed, the screen says that the disk is full, and `CFWINSTALL.TXT` says how much is needed and which folders
+  take the space. By [Jpo805](https://github.com/Jpo805).
+
+**Unchanged:** everything else. Apps need no changes.
+
 ## 0.12.5 Release 2
 
 Changes since 0.12.5 Release 1.

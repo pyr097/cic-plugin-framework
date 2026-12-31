@@ -20,7 +20,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.5; this is **0.12.5 Release 2**. Compared with the original:
+0.12.5; this is **0.12.5 Release 3**. Compared with the original:
 
 **Look**
 
@@ -40,6 +40,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - An app can be **disabled** without removing it.
 - **Copy logs to USB** from the manager.
 - **Information** page: version, free space, apps installed and running, and apps closed by an error.
+- The USB installer checks the free space on the hard disk of the CIC first, and changes nothing when it is full.
 - The USB installer is in English only.
 
 **Removed**
@@ -295,4 +296,5 @@ Attribution and third-party terms: [NOTICE.md](NOTICE.md). This fork is distribu
 - Original project: [cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework) by
   [josemalm32](https://github.com/josemalm32).
 - The look follows the fork of [cic-live-monitor](https://github.com/josemalm32/cic-live-monitor), also by josemalm32.
+- [Jpo805](https://github.com/Jpo805) wrote the disk space check of the installer.
 - Graphics use [LVGL](https://lvgl.io) and its Montserrat font.

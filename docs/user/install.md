@@ -35,7 +35,9 @@ The installer writes its report to `CFWINSTALL.TXT` on the stick. If an app coul
 ### What the installer does
 
 1. Exports the previous logs to `CFWLOGS/` on the stick.
-2. Copies the changed files to the HDD (`/mnt/hbdebug/cicfw/`) and checks every copy.
+2. Checks the free space of the HDD partition, copies the changed files to it (`/mnt/hbdebug/cicfw/`) and checks every copy. Without
+   enough space it stops with `CIC DISK FULL` before it changes anything: `CFWINSTALL.TXT` has `HDD_FULL_NO_CHANGE` and the size of
+   each folder. Other plugins write their logs there too.
 3. Before writing to flash, checks the free space (at least 64 KiB) and saves the current flash files in `CFWBACKUP/<n>/` on the
    stick.
 4. Writes `CFW.so`, `CFW.xml` and `CFW.manifest` to `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/`.
@@ -129,6 +131,7 @@ happens. Archive `CFWLOGS/` before the next export, which reuses the same names.
 | An app entry is missing | at most sixteen app entries; wait a few seconds after installing; `entries/Rnn.xml` exists on the HDD |
 | The CIC reboots in a loop after installing an app | put `cicfw-noautostart` on a stick and insert it, then remove or update that app |
 | `EFS_FULL_NO_CHANGE`, `BACKUP_FAILED_NO_CHANGE`, `REMOUNT_RW_FAIL_NO_CHANGE` | flash was not touched; the HDD part may already be updated |
+| `CIC DISK FULL` on the screen, `HDD_FULL_NO_CHANGE` | the hard disk partition for plugins is full. Nothing was changed. The report lists the size of each folder: old logs are the usual reason |
 | `PLUGIN_WRITE_FAILED` | check the three flash files together; the previous ones are in `CFWBACKUP/` |
 | `EFS_FULL_NO_SLOTS` | not enough flash for app entries; apps still open from the [BMW list](using-cfw.md#app-manager) of Settings > CFW |
 | `SLOT_LIMIT` | more than sixteen apps; the rest open from the [BMW list](using-cfw.md#app-manager) of Settings > CFW |
