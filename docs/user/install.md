@@ -9,7 +9,7 @@
 
 ## Install or update
 
-1. Download `CFW-<version>-usb.zip` (or build it, see the [README](../../README.md#building)).
+1. Download `CFW-<version>-usb.zip` from the [latest release](https://github.com/pyr097/cic-plugin-framework/releases/latest) (or build it, see the [README](../../README.md#building)).
 2. Extract the **whole** ZIP at the root of the stick. It contains:
 
    ```text
@@ -24,7 +24,8 @@
 4. If something changed the CIC reboots by itself. If everything was already up to date it does not.
 5. Open **Settings > CFW**.
 
-The installer writes its report to `CFWINSTALL.TXT` on the stick. It never touches Android Auto or other BMW plugins.
+The installer writes its report to `CFWINSTALL.TXT` on the stick. If an app could not be installed, the progress screen ends with
+`APP FAILED - SEE CFWINSTALL.TXT`. It never touches Android Auto or other BMW plugins.
 
 <p align="center"><img src="../images/install-flow.svg" width="95%" alt="USB installer flow"></p>
 
@@ -78,7 +79,7 @@ If you install another plugin after CFW, insert the CFW stick again so that the 
 
 ## Uninstalling
 
-To remove one app: **Settings > CFW > Install and manage apps**, choose the app, then **Options > Remove**.
+To remove one app: **Settings > CFW**, choose the app in the **Installed** tab, then press **Remove** twice.
 
 To remove CFW:
 
@@ -90,7 +91,7 @@ Android Auto and other plugins are not touched. `CFWINSTALL.TXT` ends with `UNIN
 
 ## Files on the stick that change what the installer does
 
-Add them to a stick that holds the whole CFW ZIP: the installer on the stick is what reads them. An empty folder or a `.txt` file
+Add the ones in `CFW/` to a stick that holds the whole CFW ZIP: the installer on the stick is what reads them. An empty folder or a `.txt` file
 with the same name works too for the two uninstall files.
 
 | File | Effect |
@@ -99,6 +100,8 @@ with the same name works too for the two uninstall files.
 | `CFW/uninstall` (empty) | remove CFW: flash entries, runtime and menu files. Apps, their data and logs are **kept** when `CFW/uninstall_apps` is not there |
 | `CFW/uninstall` + `CFW/uninstall_apps` | remove CFW and the whole `/mnt/hbdebug/cicfw/` folder, including apps, data and logs. The uninstaller ZIP has both files |
 | `CFW/connector.txt` with a number | connector id of CFW, also if another plugin has it; the app entries take the sixteen next ones. `0` leaves the choice to HmiMain |
+| `CFW/clean_space` (empty) | delete leftovers of earlier USB scripts from the HDD: the folders `CicCmd*`, `CicRecover*` and `CicMenuDemo*` in `/mnt/hbdebug` |
+| `cicfw-classic` (empty, at the root) | Settings > CFW shows the BMW list instead of the full-screen app manager while the stick is inserted |
 | `cicfw-noautostart` (empty, at the root) | apps with autostart do not start while the stick is inserted |
 
 ## Logs
@@ -124,8 +127,8 @@ happens. Archive `CFWLOGS/` before the next export, which reuses the same names.
 | The CIC reboots in a loop after installing an app | put `cicfw-noautostart` on a stick and insert it, then remove or update that app |
 | `EFS_FULL_NO_CHANGE`, `BACKUP_FAILED_NO_CHANGE`, `REMOUNT_RW_FAIL_NO_CHANGE` | flash was not touched; the HDD part may already be updated |
 | `PLUGIN_WRITE_FAILED` | check the three flash files together; the previous ones are in `CFWBACKUP/` |
-| `EFS_FULL_NO_SLOTS` | not enough flash for app entries; apps still open from Settings > CFW |
-| `SLOT_LIMIT` | more than sixteen apps; the rest open from Settings > CFW |
+| `EFS_FULL_NO_SLOTS` | not enough flash for app entries; apps still open from the [BMW list](using-cfw.md#app-manager) of Settings > CFW |
+| `SLOT_LIMIT` | more than sixteen apps; the rest open from the [BMW list](using-cfw.md#app-manager) of Settings > CFW |
 | Incomplete log export (`LOG_COPY_FAIL`) | keep the originals on the CIC and export again |
 
 ## Going back to a previous version

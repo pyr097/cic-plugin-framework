@@ -56,7 +56,7 @@ Sections (case-sensitive): `Multimedia` (default, also for empty or `Apps`), `Ve
   that goes away disables it (`PluginApp::deactivate`), and the entry is active again when the XML comes back.
 - **The title and the section are fixed until HmiMain starts again.** HmiMain reads them once per entry and has no way to change
   them later. A removed app leaves a grey row until then.
-- **Up to sixteen entries** (`R00`..`R15`). More apps are still reachable from Settings > CFW > Manage > Options > Open.
+- **Up to sixteen entries** (`R00`..`R15`). More apps are still reachable from the BMW list of Settings > CFW (`cicfw-classic` on the USB): Options > Open.
 
 ## How entries are generated
 

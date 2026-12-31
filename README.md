@@ -41,7 +41,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 
 **Removed**
 
-- The manager has no Open button: apps open from their own BMW menu entry. The BMW list, still available, has one.
+- The manager has no Open button: apps open from their own BMW menu entry. The [BMW list](#app-manager), still available, has one.
 
 The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
 made for CFW 0.12.0 need no changes. The changes since 0.12.4 and of this fork since then have been tested on a PC only, not yet in a car.
@@ -124,7 +124,7 @@ own, apart from CFW.
 ## Installation
 
 1. Code `REMOTE_HMI=aktiv` in the HMI (without it the CIC shows no plugin menus).
-2. Extract `CFW-<version>-usb.zip` at the root of a FAT32 stick.
+2. Extract `CFW-<version>-usb.zip` of the [latest release](https://github.com/pyr097/cic-plugin-framework/releases/latest) at the root of a FAT32 stick.
 3. Insert it with the CIC running. The CIC reboots when done.
 4. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
    Add, update or remove apps later in **Settings > CFW**.

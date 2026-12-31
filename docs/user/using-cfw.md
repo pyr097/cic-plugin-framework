@@ -4,7 +4,7 @@ CFW adds one entry to the CIC settings and one entry per installed app in the BM
 
 | Entry | Where | What it shows |
 |---|---|---|
-| **CFW** | Settings | install and manage apps, logging switch, language, restart offer |
+| **CFW** | Settings | the app manager: install and manage apps, logging, language, logs, information, restart |
 | **One per app** (up to sixteen) | the section the app asks for: Multimedia, Vehicle information, Navigation, Radio, Phone, ... | the app itself |
 
 ## Settings > CFW
@@ -23,9 +23,23 @@ again returns to the CIC settings.
 
 | Tab | What it shows | On press |
 |---|---|---|
-| Installed | the installed apps with their version, and the version on the USB when it is another one | Update, Remove (asks for a second press) |
-| USB | the apps on the USB that are not installed | Install |
-| Settings | logging, language, restart | toggle; next language; restart (asks for a second press) |
+| Installed | the installed apps with their version, and the version on the USB when it is another one | opens the page of the app |
+| USB | the apps on the USB that are not installed | opens the page of the app, with Install |
+| Settings | logging, language, copy logs to USB, information, restart | toggle; next language; copy; show; restart (asks for a second press) |
+
+The page of an installed app shows its version, the version on the USB when it is another one, and whether it is running, and has:
+
+| Button or row | What it does |
+|---|---|
+| Update | installs the version on the USB. It reads Up to date when there is no other one |
+| Remove | asks for a second press |
+| App: Enabled / Disabled | a disabled app stays installed but does not open or start |
+| Start with the CIC: on / off | the app starts in the background with the car. Only for apps that can, and not while disabled |
+
+**Copy logs to USB** puts the logs in `CFW_LOGS` on the stick. **Information** shows the version of CFW, the free space, how many apps are
+installed and running, and the ones that closed because of an error.
+
+The manager has no Open button: apps open from their own BMW menu entry. The BMW list has one.
 
 Turn to move, press to choose, move left or right to change tab, BACK to go up or leave. To use the BMW list instead, keep a USB
 stick with an empty file `cicfw-classic` in its root inserted.
@@ -63,6 +77,7 @@ Versions are compared for equality only: a different version on the USB is offer
 Each installed app gets its own entry in the BMW section named in its `plugin.ini` (`menu=`):
 
 - A **native** app opens its page directly. iDrive BACK leaves it.
+- An **isolated** app (`type=app`) opens its page too, or goes straight to the full screen if it asks for it, as Live Monitor does.
 - An **exec** app (own process, own graphics) shows `Open <name>`; the program starts only when you press it.
 - The row of a removed app turns grey and disappears the next time the CIC starts.
 
@@ -72,7 +87,7 @@ In the BMW list an app can also be opened from **Options > Open**, even without 
 ## Apps that start by themselves
 
 Apps marked `autostart=1` start about 10 seconds after the CIC boots, without opening their menu (for example, a service that
-connects to a phone).
+connects to a phone). **Start with the CIC** on the page of the app changes it.
 
 If a broken app makes the CIC reboot:
 

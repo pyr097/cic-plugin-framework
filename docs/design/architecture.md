@@ -14,7 +14,7 @@ the entry starts as soon as its XML appears ([menu entries](../develop/menu-entr
 | Layer | Where | Size | Contains | Never contains |
 |---|---|---|---|---|
 | Bootstrap (`CFW.so`, shared by the `R00..R15` manifests) | flash `EFS_RO` | about 11 KiB, budget 16 KiB | factory, trampolines for reserved ids, loader state machine | diagnosis, graphics, module catalog, PRG |
-| Runtime (`runtime.so`) | HDD | about 30 KiB | menu, catalog, install driver, modules, BMW adapter, log | UI engine |
+| Runtime (`runtime.so`) | HDD | about 80 KiB | menu, catalog, install driver, modules, BMW adapter, log | UI engine |
 | Native modules | HDD, loaded in HmiMain | per app | rows, selection, events | blocking I/O, LVGL |
 | Isolated apps (`cicfw-app` + `app.so`) | HDD, own process | per app | rows, BMW pages, LVGL, diagnosis | BMW classes |
 | `exec` apps, renderers | HDD, own process | per app | UI, services, diagnosis | BMW classes |

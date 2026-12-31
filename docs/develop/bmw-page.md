@@ -122,7 +122,7 @@ static int show_list(const CicFwHostV1 *h, unsigned checked)
 ```
 
 **List screen.** A plain `hmiState` (layout 5001) that fills the application pane, with the title in its header, an optional
-label and the same list model as the module menu: `rows` and `select` work as on the module page, including `« Volver`. The first call opens state 50,
+label and the same list model as the module menu: `rows` and `select` work as on the module page, including `« Back`. The first call opens state 50,
 later calls update the texts. `hmi_page` and `hmi_screen` share the screen reservation: a module shows one or the other,
 and `NULL` to either returns to the module list. Do not request fullscreen at the same time.
 
@@ -202,7 +202,7 @@ The line belongs to the main menu of the CIC: HmiMain hides it when the menu is 
 3. On the first call the active module is reserved in the runtime, `g_native_page` is set and event 32 (navigate) is deferred until
    the mutex is released, so focus can re-enter.
 4. An action 113 to 117 arrives at `event`. The module changes its state and republishes the full page.
-5. `« Volver` in the list, or `hmi_page(ctx, NULL)`, requests event 24. When the CFW state regains focus the runtime sends
+5. `« Back` in the list, or `hmi_page(ctx, NULL)`, requests event 24. When the CFW state regains focus the runtime sends
    visibility 0, releases the screen and delivers `CICFW_MOD_EV_FOCUS` with id 1 so the module returns to its menu.
 
 Complete example: [`native_demo.c`](../../examples/native-demo/native_demo.c). Components and variants available in the firmware:

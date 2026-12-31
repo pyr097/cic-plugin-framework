@@ -66,12 +66,12 @@ no worker should call this API.
 ## Confirmation and secondary view
 
 ```c
-cicfw_ui_confirm(ui, "Confirmar", "Aplicar el cambio local?");
+cicfw_ui_confirm(ui, "Confirm", "Apply the local change?");
 ```
 
 Creating the dialog returns 0 on success or -1 on failure, and replaces a previous
 modal. Check the result before assuming it is open.
-The dialog starts on Cancelar. Rotation/left/right choose and PUSH returns
+The dialog starts on its cancel button. Rotation/left/right choose and PUSH returns
 `CICFW_UI_CONFIRM` or `CICFW_UI_CANCEL`. Run the action only after CONFIRM.
 `cicfw_ui_dialog_open(ui)` queries its state. BACK cancels it before closing
 a secondary view or requesting exit.
