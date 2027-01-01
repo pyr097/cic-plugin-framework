@@ -4,6 +4,15 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.7 Release 2
+
+Changes since 0.12.7 Release 1.
+
+- **Every app on the stick is installed, also with an update of CFW.** Before, an app that was once removed in `Settings > CFW` was left out until
+  it was installed there by hand; only a clean install brought it back. To keep an app away, take its folder off the stick.
+
+**Unchanged:** everything else. A newer version on the CIC is still never replaced by an older one.
+
 ## 0.12.7 Release 1
 
 Changes since 0.12.5 Release 4. Both come from the original's 0.12.6 and 0.12.7.

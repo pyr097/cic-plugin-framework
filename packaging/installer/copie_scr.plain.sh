@@ -21,8 +21,7 @@
 # Progreso en pantalla con CFW/cfwsplash (cicfw-gfx --progress, LVGL sobre el
 # layermanager, como aapsplash): lee /tmp/cfw_progress y se cierra solo.
 # Instala las apps nuevas de USB /plugins/<id> y actualiza las que traen una versión mayor.
-# Una app borrada desde Ajustes > CFW no vuelve sola: se reinstala desde ese menú, o con una
-# instalación limpia (sin CFW en la flash).
+# También una que se borró antes desde Ajustes > CFW: lo que hay en el USB se instala.
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
 export PATH
 umask 022
@@ -155,9 +154,6 @@ fi
 cp "$PAY/cfwtool" "$V" && chmod 755 "$V" || { echo NO_HELPER; flush; exit 81; }
 "$V" verify "$V" "$PAY/cfwtool" || { echo HELPER_BAD; flush; exit 81; }
 CHANGED=0
-# A clean install: no CFW in the flash. What the user removed from an earlier one no longer counts.
-FRESH=0
-[ -f "$TARGET/CFW.so" ] || FRESH=1
 
 # inst SRC DST MODE: copia solo si difiere, verifica y renombra
 . "$PAY/slots.sh" || exit 81
@@ -400,13 +396,11 @@ newer() {
  done
  return 1
 }
-# Nunca baja de versión ni repone una app borrada por el usuario (removed/<id>, pkg.sh). Un fallo deja la app
+# Nunca baja de versión. Un fallo deja la app
 # anterior (pkg.sh activa al final) y no detiene la instalación de CFW.
 APPFAIL=0
 update_apps() {
- if [ "$FRESH" = 1 ] && [ -d "$DIR/removed" ]; then
-  rm -rf "$DIR/removed" && echo "REMOVED_LIST_CLEARED (clean install)"
- fi
+ rm -rf "$DIR/removed"   # list of removed apps of CFW up to 0.12.7 Release 1
  for SRC in "$USB"/plugins/*; do
   [ -f "$SRC/plugin.ini" ] || continue
   AID=${SRC##*/}
@@ -414,8 +408,6 @@ update_apps() {
   if [ -f "$DIR/apps/$AID/active" ]; then
    read HAVE < "$DIR/apps/$AID/active"
    HAVE=${HAVE%%[!A-Za-z0-9._-]*}
-  elif [ -f "$DIR/removed/$AID" ]; then
-   echo "APP_REMOVED_BY_USER $AID (Settings > CFW)"; continue
   fi
   IID=; IVER=; IMIN=0
   while IFS='=' read K VAL; do

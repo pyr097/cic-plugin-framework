@@ -189,7 +189,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         for line in ('APP_UPDATED old 0.9.4 -> 0.10.0', 'APP_SAME same 1.0', 'APP_KEPT newer 0.10.0 (USB 0.9.9)',
                      'APP_NEEDS_CFW abi 2', 'APP_KEPT text 1-rc1', 'APP_INSTALLED fresh 1.0',
-                     'APP_REMOVED_BY_USER gone', 'APP_NEEDS_CFW future 1.0', 'INSTALLED_REBOOTING'):
+                     'APP_INSTALLED gone 2.0', 'APP_NEEDS_CFW future 1.0', 'INSTALLED_REBOOTING'):
             self.assertIn(line, log)
         apps = self.hdd / 'apps'
         self.assertEqual((apps / 'old/active').read_text().strip(), '0.10.0')
@@ -199,7 +199,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual((apps / name / 'active').read_text().strip(), have[name])
         self.assertEqual((apps / 'fresh/active').read_text().strip(), '1.0')
         self.assertEqual((apps / 'fresh/1.0/lib.so').read_bytes(), b'1.0')
-        self.assertFalse((apps / 'gone').exists())
+        self.assertFalse((self.hdd / 'removed').exists())
         self.assertFalse((apps / 'future').exists())
         self.assertFalse((self.hdd / 'pkg.lock').exists())
         rc, log = self.run_installer()
@@ -207,39 +207,24 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('APP_SAME old 0.10.0', log)
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
 
-    def test_removed_app_stays_away_until_the_user_installs_it(self):
-        self.use_worker()
-        self.app_payload('demo', '1.0')
-        rc, log = self.run_installer()
-        self.assertIn('APP_INSTALLED demo 1.0', log)
-        worker = (self.hdd / 'pkg.sh').as_posix()
-        self.assertEqual(subprocess.run([BASH, worker, 'remove', 'demo'], cwd=self.hdd).returncode, 0)
-        rc, log = self.run_installer()
-        self.assertEqual(rc, 0, log)
-        self.assertIn('APP_REMOVED_BY_USER demo', log)
-        self.assertFalse((self.hdd / 'apps/demo').exists())
-        source = (self.usb / 'plugins/demo').as_posix()
-        self.assertEqual(subprocess.run([BASH, worker, 'install', source, 'demo', '1.0'], cwd=self.hdd).returncode, 0)
-        self.assertFalse((self.hdd / 'removed/demo').exists())
-        self.app_payload('demo', '1.1')
-        rc, log = self.run_installer()
-        self.assertIn('APP_UPDATED demo 1.0 -> 1.1', log)
-
-    def test_clean_install_brings_back_removed_apps(self):
-        # Car 2026-12-31: CFW uninstalled with the apps kept, then installed again: the app of the stick stayed away.
+    def test_removed_app_on_the_stick_is_installed_again(self):
+        # Car 2027-01-01: an app removed in Settings > CFW was left out when the stick updated CFW.
         self.use_worker()
         self.app_payload('demo', '1.0')
         self.run_installer()
-        self.assertEqual(subprocess.run([BASH, (self.hdd / 'pkg.sh').as_posix(), 'remove', 'demo'], cwd=self.hdd).returncode, 0)
-        (self.usb / 'CFW/uninstall').write_text('')
-        rc, log = self.run_installer()
-        self.assertIn('APPS_KEPT', log)
-        self.assertTrue((self.hdd / 'removed/demo').exists())
-        (self.usb / 'CFW/uninstall').unlink()
-        rc, log = self.run_installer()
-        self.assertEqual(rc, 0, log)
-        self.assertIn('APP_INSTALLED demo 1.0', log)
-        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=demo\n')
+        worker = (self.hdd / 'pkg.sh').as_posix()
+        for uninstall in (False, True):  # an update, and CFW uninstalled with the apps kept
+            self.assertEqual(subprocess.run([BASH, worker, 'remove', 'demo'], cwd=self.hdd).returncode, 0)
+            self.assertFalse((self.hdd / 'apps/demo').exists())
+            if uninstall:
+                (self.usb / 'CFW/uninstall').write_text('')
+                self.assertIn('APPS_KEPT', self.run_installer()[1])
+                (self.usb / 'CFW/uninstall').unlink()
+            rc, log = self.run_installer()
+            self.assertEqual(rc, 0, log)
+            self.assertIn('APP_INSTALLED demo 1.0', log)
+            self.assertIn('INSTALLED_REBOOTING', log)
+            self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=demo\n')
 
     def test_failed_new_app_does_not_stop_the_installer(self):
         self.use_worker(lambda s: s.replace('    phase verify', '    echo bad > "$dir/$ver.tmp/lib.so"\n    phase verify'))
