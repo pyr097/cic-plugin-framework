@@ -4,6 +4,19 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.7 Release 1
+
+Changes since 0.12.5 Release 4. Both come from the original's 0.12.6 and 0.12.7.
+
+- **Live values that went away after some minutes.** A message of the CIC's gateway (MOST error `04/0C`) about a reply that came back to it was taken
+  as the failure of our own request. From then on each read failed until the CIC was restarted. It no longer ends a request.
+- **An engine that goes silent while other control units answer.** The shared diagnosis service now counts the lost reads of each control unit apart. It
+  first opens the session again with the same tester, then looks for the route again with the other one (`F7` or `FA`).
+- With `Settings > CFW > Logging` on, the service writes `logs/cfwdiagd/plugin.log`: tester, control unit and MOST error of the first lost
+  request, and each time it opens a session. It is copied to `CFWLOGS` with the others.
+
+**Unchanged:** everything else. Apps need no changes.
+
 ## 0.12.5 Release 4
 
 Changes since 0.12.5 Release 3.

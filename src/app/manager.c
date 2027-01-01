@@ -27,7 +27,7 @@ LV_FONT_DECLARE(cf_text_20)
 #define DANGER 0xff6a5c
 #define DANGER_BG 0x2a1416
 
-#define VERSION "0.12.5" /* CF_VERSION_TEXT in runtime.c */
+#define VERSION "0.12.7" /* CF_VERSION_TEXT in runtime.c */
 #ifndef CF_MANAGER_DISK
 #define CF_MANAGER_DISK "/mnt/hbdebug"
 #endif
