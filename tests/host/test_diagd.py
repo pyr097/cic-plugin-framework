@@ -13,6 +13,7 @@ class Car:
     """Registry with F7 and FA; ECU 12 answers after `delay` seconds."""
 
     def __init__(self, delay=0.15):
+        self.live = 0
         self.delay, self.log, self.sessions, self.open = delay, [], [], 0
         self.times = []
         self.idents = 0
@@ -40,6 +41,7 @@ class Car:
         return b
 
     def serve(self, c):
+        self.live += 1
         try:
             self.frame(c); self.frame(c)
             reg = bytes([0, 0, 6, 0xf7, 0, 0, 6, 0xfa])
@@ -83,6 +85,7 @@ class Car:
                 c.sendall(bytes([0, n, 2, 0xdb, 0, 0, 6, tester, 0, 0x50, 0x0c, 0, ecu, tester]) + a)
         except OSError:
             pass
+        self.live -= 1
         c.close()
 
 
@@ -203,6 +206,25 @@ def main():
         ask('22F190', age=5000)
         ask('14FFFFFF')
         check(ask('22F190', age=5000)[0].split()[2] == 'cached=0', 'clear empties the store')
+        # An app takes the car for a session of its own: ours closes at once, and comes back when it is done.
+        def holder(nap, ms):
+            h = subprocess.Popen([str(OUT / ('diagc_tool' + EXT)), str(port), '1', str(nap), str(ms), '1000', '12', '22F190', 'h'],
+                                 stdout=subprocess.PIPE, text=True)
+            return h, h.stdout.readline().strip()
+        check(car.live == 1, 'a session before the hold', car.live)
+        h, got = holder(1500, 60000)
+        time.sleep(0.2)
+        check(got == 'rc=0 nrc=00' and car.live == 0, 'the car is given to the app', got, car.live)
+        count = len(car.sessions)
+        check(ask('22F190')[0].startswith('rc=-1 nrc=83') and len(car.sessions) == count, 'others are told, no session')
+        h2, got = holder(0, 60000); h2.wait(5)
+        check(got == 'rc=-1 nrc=83', 'one app at a time', got)
+        h.wait(5); time.sleep(0.2)
+        check(ask('22F190')[0].startswith('rc=0'), 'a session again after it')
+        h, got = holder(1500, 300)
+        time.sleep(0.5)
+        check(ask('22F190')[0].startswith('rc=0'), 'a hold ends by itself')
+        h.wait(5)
         before = len(car.log)
         check(ask('2EF19000') == ['rc=-1 nrc=00 cached=0 data='], 'write refused by the client')
         raw = socket.create_connection(('127.0.0.1', port))

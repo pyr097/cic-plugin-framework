@@ -29,6 +29,7 @@
 #define REOPEN_MS   3000u  /* wait after the MOIP service refused a session */
 #define RELEASE_MS  15000u /* idle time before the MOIP session is given back */
 #define EXIT_MS     60000u
+#define HOLD_MAX_MS 120000u /* an app that hangs does not keep the car from the others */
 #define PENDING_MS  5000u
 #ifndef STALL_MS
 #define STALL_MS 30000u /* an ECU that keeps asking for time does not hold the others longer */
@@ -88,6 +89,8 @@ static unsigned long next_order, next_client;
 static unsigned clients;
 static cicfw_u32 last_use;
 static unsigned moip_port;
+/* An app with a session of its own has the car: none is open here meanwhile. Under mx. */
+static struct { unsigned long client; cicfw_u32 since; unsigned ms; int free; } hold;
 /* Replies to "identify all": one such job at a time, held by its client. */
 static pthread_mutex_t all_mx = PTHREAD_MUTEX_INITIALIZER;
 static CicFwDiagIdent idents[CICFW_DIAGC_ALL_MAX];
@@ -513,6 +516,13 @@ static void wait_ms(pthread_cond_t *c, unsigned ms)
     pthread_cond_timedwait(c, &mx, &t);
 }
 
+/* Called with mx. */
+static int on_hold(void)
+{
+    if (hold.client && cicfw_clock_ms() - hold.since >= hold.ms) hold.client = 0;
+    return hold.client != 0;
+}
+
 /* End of the last request: any, of the screen, in background. */
 static struct { cicfw_u32 any, front, back; } ended;
 
@@ -551,8 +561,14 @@ static void *worker(void *arg)
     ended.any = ended.front = ended.back = used - 1000u;
     pthread_mutex_lock(&mx);
     for (;;) {
-        int waiting;
+        int waiting, held = on_hold();
         Job *j = next_job(&waiting);
+        if (held && !hold.free) {
+            if (m.sock >= 0) cicfw_moip_close(&m);
+            if (second.sock >= 0) cicfw_moip_close(&second);
+            hold.free = 1;
+            pthread_cond_broadcast(&done);
+        }
         if (!j && waiting) {
             /* Not a timed wait: that one may follow the date, which the CIC changes. */
             pthread_mutex_unlock(&mx);
@@ -570,7 +586,8 @@ static void *worker(void *arg)
         }
         j->state = RUNNING;
         pthread_mutex_unlock(&mx);
-        run(&m, j, &a);         /* key, size and timeout do not change while RUNNING */
+        if (held) failed(&a, CICFW_DIAGC_OPEN + 3u, "another app has the car");
+        else run(&m, j, &a);    /* key, size and timeout do not change while RUNNING */
         pthread_mutex_lock(&mx);
         a.stamp = used = ended.any = cicfw_clock_ms();
         if (j->background) ended.back = used;
@@ -669,6 +686,26 @@ end:
     return hit;
 }
 
+/* 1 = the car is free for this client. Waits until the request that is running has ended. */
+static int take(unsigned long id, unsigned ms)
+{
+    int ok;
+    pthread_mutex_lock(&mx);
+    ok = !on_hold() || hold.client == id;
+    if (ok && !ms) hold.client = 0;
+    else if (ok) {
+        if (hold.client != id) hold.free = 0;
+        hold.client = id;
+        hold.since = cicfw_clock_ms();
+        hold.ms = ms < HOLD_MAX_MS ? ms : HOLD_MAX_MS;
+        pthread_cond_signal(&work);
+        while (hold.client == id && !hold.free) pthread_cond_wait(&done, &mx);
+        ok = hold.client == id;
+    }
+    pthread_mutex_unlock(&mx);
+    return ok;
+}
+
 /* The replies of "identify all" as one frame. */
 static int send_all_idents(CfSock s, const Answer *a)
 {
@@ -699,8 +736,18 @@ static void *client(void *arg)
     id = ++next_client;
     pthread_mutex_unlock(&mx);
     while ((n = cf_recv_frame(s, b, sizeof b, 0, 0)) > 0) {
-        unsigned age, timeout, background, size = parse(b, (unsigned)n, key, &age, &timeout, &background);
+        unsigned age, timeout, background, size;
         int hit;
+        if (n == (int)CF_WIRE_REQ_HEAD && b[2] == 'C' && b[3] == 'H' && b[4] == 1) {
+            int ok = take(id, cf_get32(b + 7));
+            memset(b, 0, CF_WIRE_REP_HEAD);
+            cf_put16(b, CF_WIRE_REP_HEAD);
+            b[2] = 'C'; b[3] = 'R'; b[4] = 1;
+            if (!ok) { b[5] = 0xff; b[6] = CICFW_DIAGC_OPEN + 3u; }
+            if (cf_send_all(s, b, CF_WIRE_REP_HEAD)) break;
+            continue;
+        }
+        size = parse(b, (unsigned)n, key, &age, &timeout, &background);
         if (!size) break; /* not our protocol, or a request that must not reach the car */
         if (b[3] == 'A') {
             pthread_mutex_lock(&all_mx);
@@ -722,6 +769,7 @@ static void *client(void *arg)
     }
     cf_sock_close(s);
     pthread_mutex_lock(&mx);
+    if (hold.client == id) hold.client = 0;
     --clients;
     last_use = cicfw_clock_ms();
     pthread_mutex_unlock(&mx);

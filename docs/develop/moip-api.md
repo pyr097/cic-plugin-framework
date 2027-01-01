@@ -57,6 +57,7 @@ cicfw_diagc_close(&c);
 | Dynamic blocks | `21 F0..FF` and `22 F2xx/F3xx` are read only for the client that defined the block last; any other gets NRC `31` without a request to the car |
 | Never shared | tester present, clear, and a lone read of a dynamic block. A clear empties the stored answers |
 | Allowlist | the same, checked by the client and again by the service |
+| Own session | an app that needs one calls `cicfw_diagc_hold` first: `cfwdiagd` closes its session and opens none until the app calls `cicfw_diagc_close`, or for 120 s at most. Meanwhile the others get `CICFW_DIAGC_OPEN` + 3. Since 0.12.7 Release 4 |
 | Clients | up to 12 connections |
 
 Results: `0` positive, `1` negative (`nrc`), `2` the ECU did not answer, `-1` refused, cancelled or no service.

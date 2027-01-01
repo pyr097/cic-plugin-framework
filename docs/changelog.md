@@ -4,6 +4,17 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.7 Release 4
+
+Changes since 0.12.7 Release 3.
+
+- **An app that needs the car for itself gets it at once.** `cfwdiagd` kept its connection for 15 seconds after the last reading, and as long as any app kept
+  reading. xDrive needs a connection of its own to switch, so its change was refused meanwhile. Now the app asks for the car, `cfwdiagd` closes its connection,
+  and the other apps read again when the app is done, or after two minutes at most. xDrive 0.8.7 Release 2 uses this.
+- New in `diagc.h`: `cicfw_diagc_hold`.
+
+**Unchanged:** everything else. Apps need no changes. An app that opens its own connection without CFW can still keep the car from the others.
+
 ## 0.12.7 Release 3
 
 Changes since 0.12.7 Release 2.

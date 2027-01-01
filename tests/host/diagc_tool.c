@@ -1,4 +1,4 @@
-/* Test client: diagc_tool <port> <repeat> <pause-ms> <max-age> <timeout> <ecu-hex> <hex>[+<hex>...] [b|a|o]   b = background, o = open, a = identify all */
+/* Test client: diagc_tool <port> <repeat> <pause-ms> <max-age> <timeout> <ecu-hex> <hex>[+<hex>...] [b|a|o]   b = background, h = hold for <pause-ms>, o = open, a = identify all */
 #include "cicfw/diagc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +30,14 @@ int main(int argc, char **argv)
     if (argc == 9 && argv[8][0] == 'o') {
         int rc = cicfw_diagc_ready(&c, &r);
         printf("rc=%d nrc=%02X %.*s\n", rc, r.nrc, (int)r.size, (char *)r.bytes);
+        cicfw_diagc_close(&c);
+        return 0;
+    }
+    if (argc == 9 && argv[8][0] == 'h') {
+        int rc = cicfw_diagc_hold(&c, (unsigned)atoi(argv[4]), &r);
+        printf("rc=%d nrc=%02X\n", rc, r.nrc);
+        fflush(stdout);
+        nap((unsigned)atoi(argv[3]));
         cicfw_diagc_close(&c);
         return 0;
     }
