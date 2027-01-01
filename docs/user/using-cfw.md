@@ -56,7 +56,7 @@ A stick with CFW and apps needs no menu: the [USB installer](install.md#app-upda
 1. Copy the app folder to `plugins/<id>/` on a USB stick (an app release ZIP already has this layout; it can share the stick with
    the CFW package).
 2. Insert the stick and open **Settings > CFW**.
-3. Choose the app in the **USB** tab and press **Install** (BMW list: select `+ Name`). It shows `Working...` until it finishes.
+3. Choose the app in the **USB** tab and press **Install** (BMW list: select `+ Name`). A window with a moving bar stays until it finishes and then says if it worked; press **OK** (BMW list: `Working...`).
 4. The app appears in its BMW section a few seconds later. The CIC does not restart.
 
 ### When a restart is needed

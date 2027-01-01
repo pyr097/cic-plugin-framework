@@ -20,7 +20,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.7; this is **0.12.7 Release 2**. Compared with the original:
+0.12.7; this is **0.12.7 Release 3**. Compared with the original:
 
 **Look**
 
@@ -73,7 +73,13 @@ Open **Settings > CFW**: the app manager opens.
 | **New apps on the USB stick** | **Settings** |
 | ![New apps on the USB stick](docs/images/manager-usb.png) | ![Logging, language, logs, information and restart](docs/images/manager-settings.png) |
 
-The top right shows if CFW is working or if a restart is pending. *Pictures rendered on a PC from the code of the manager, with
+While an app is installed, updated or removed, or the logs are copied, a window asks you to wait, and then it says if it worked:
+
+| While it works | When it is done |
+| --- | --- |
+| ![Window with a moving bar: Updating, please wait](docs/images/manager-window.png) | ![Window: Installed, with an OK button](docs/images/manager-window-done.png) |
+
+The top right shows if CFW is ready or if a restart is pending. *Pictures rendered on a PC from the code of the manager, with
 sample apps.*
 
 On the page of an app:

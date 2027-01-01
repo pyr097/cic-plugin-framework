@@ -46,6 +46,7 @@ enum {
     T_NONE_USB, T_NONE, T_LOGGING, T_ON, T_OFF, T_LANGUAGE, T_RESTART, T_RESTART_APPLY, T_RESTART_AGAIN,
     T_COPY_LOGS, T_COPIED, T_NOT_COPIED, T_INFO, T_START_WITH, T_APP_STATE, T_ENABLED, T_DISABLED, T_YES, T_NO,
     T_STATUS, T_IS_RUNNING, T_NOT_RUNNING, T_HAS_CRASHED, T_FREE, T_APPS_COUNT, T_APPS_RUNNING, T_APPS_CRASHED, T_NOBODY,
+    T_INSTALLING, T_UPDATING, T_REMOVING, T_COPYING, T_WAIT, T_KEEP_USB, T_WAS_INSTALLED, T_WAS_REMOVED, T_FAILED,
     TEXTS
 };
 static const char *const texts[TEXTS][CF_LANGS - 1] = {
@@ -150,7 +151,28 @@ static const char *const texts[TEXTS][CF_LANGS - 1] = {
     {"Closed by an error", "Cerradas por un error", "Durch Fehler beendet", "Fermees sur erreur", "Chiuse per errore",
      "Gesloten door een fout", "Fechadas por um erro", "Zamknięte przez błąd", "Закрыто из-за ошибки"},
     {"none", "ninguna", "keine", "aucune", "nessuna",
-     "geen", "nenhuma", "brak", "нет"}
+     "geen", "nenhuma", "brak", "нет"},
+    {"Installing", "Instalando", "Wird installiert", "Installation en cours", "Installazione in corso",
+     "Wordt geïnstalleerd", "A instalar", "Instalowanie", "Установка"},
+    {"Updating", "Actualizando", "Wird aktualisiert", "Mise a jour en cours", "Aggiornamento in corso",
+     "Wordt bijgewerkt", "A atualizar", "Aktualizowanie", "Обновление"},
+    {"Removing", "Borrando", "Wird entfernt", "Suppression en cours", "Rimozione in corso",
+     "Wordt verwijderd", "A remover", "Usuwanie", "Удаление"},
+    {"Copying logs to USB", "Copiando registros al USB", "Protokolle werden kopiert", "Copie des journaux sur USB",
+     "Copia dei registri su USB",
+     "Logs worden gekopieerd", "A copiar registos para USB", "Kopiowanie logów na USB", "Копирование журналов на USB"},
+    {"Please wait...", "Espera, por favor...", "Bitte warten...", "Veuillez patienter...", "Attendere prego...",
+     "Even geduld...", "Aguarde, por favor...", "Proszę czekać...", "Подождите..."},
+    {"Do not remove the USB stick", "No quites el USB", "USB-Stick nicht abziehen", "Ne pas retirer la cle USB",
+     "Non rimuovere la chiavetta USB",
+     "Verwijder de USB-stick niet", "Não retire a pen USB", "Nie wyjmuj pamięci USB", "Не вынимайте USB-накопитель"},
+    {"Installed", "Instalada", "Installiert", "Installee", "Installata",
+     "Geïnstalleerd", "Instalada", "Zainstalowano", "Установлено"},
+    {"Removed", "Borrada", "Entfernt", "Supprimee", "Rimossa",
+     "Verwijderd", "Removida", "Usunięto", "Удалено"},
+    {"It did not work. Please try again.", "No ha funcionado. Intentalo otra vez.", "Nicht gelungen. Bitte nochmal versuchen.",
+     "Echec. Veuillez reessayer.", "Non riuscito. Riprova.",
+     "Niet gelukt. Probeer het opnieuw.", "Não funcionou. Tente outra vez.", "Nie udało się. Spróbuj ponownie.", "Не удалось. Попробуйте ещё раз."}
 };
 
 #define MAX_ITEMS 48
@@ -160,6 +182,12 @@ static Item items[MAX_ITEMS], staged[MAX_ITEMS];
 static unsigned count, staged_n, state;
 static int W, H, tab, focus, detail = -1, info, armed, listed, map[MAX_ITEMS];
 static uint32_t since;
+/* The window over the page while something is copied or removed, and then its result. */
+enum { NO_JOB, JOB_WAITS, JOB_RUNS, JOB_DONE, JOB_FAILED };
+#define JOB_START_MS 6000u /* the runtime says "working" at once; without that for so long, nothing was begun */
+static struct { int at; unsigned cmd; int update; uint32_t ms; char id[64], name[64], ver[32]; } job;
+static lv_obj_t *job_bar; /* moves while it lasts */
+static int job_w, job_x;
 
 static const char *t(unsigned id)
 {
@@ -347,11 +375,84 @@ static void draw_list(void)
     if (!n) label(lv_scr_act(), t(tab == USB ? T_NONE_USB : T_NONE), 42, 58, w - 36, &lv_font_montserrat_20, MUTED, LV_TEXT_ALIGN_LEFT);
 }
 
+/* Where the moving part of the bar is: to the right end and back in 2.4 s. */
+static int job_place(void)
+{
+    int range = job_w - job_w / 4, p = (int)(job.ms % 2400u);
+    return range * (p < 1200 ? p : 2400 - p) / 1200;
+}
+
+static void draw_job(void)
+{
+    int w = W >= 1100 ? 720 : W - 80, h = 232, in = w - 48;
+    int runs = job.at == JOB_WAITS || job.at == JOB_RUNS, restart = job.at == JOB_DONE && job.cmd != COPY_LOGS && (state & PENDING);
+    lv_obj_t *o, *s = lv_scr_act();
+    o = bar(s, 0, 0, W, H, BG); /* the page behind it is darker */
+    lv_obj_set_style_bg_opa(o, LV_OPA_70, 0);
+    o = bar(s, (W - w) / 2, (H - h) / 2 - 10, w, h, PANEL);
+    lv_obj_set_style_radius(o, 6, 0);
+    lv_obj_set_style_border_width(o, 2, 0);
+    lv_obj_set_style_border_color(o, lv_color_hex(job.at == JOB_FAILED ? DANGER : FOCUS), 0);
+    if (job.name[0]) label(o, job.name, 22, 20, in, &lv_font_montserrat_20, CAPTION, LV_TEXT_ALIGN_CENTER);
+    label(o, t(job.at == JOB_FAILED ? job.cmd == COPY_LOGS ? T_NOT_COPIED : T_FAILED :
+               job.at == JOB_DONE ? job.cmd == COPY_LOGS ? T_COPIED : job.cmd == REMOVE ? T_WAS_REMOVED : T_WAS_INSTALLED :
+               job.cmd == COPY_LOGS ? T_COPYING : job.cmd == REMOVE ? T_REMOVING : job.update ? T_UPDATING : T_INSTALLING),
+          22, 58, in, &lv_font_montserrat_20, job.at == JOB_FAILED ? DANGER : TEXT, LV_TEXT_ALIGN_CENTER);
+    if (runs) {
+        job_w = in - 80;
+        lv_obj_t *track = bar(o, 62, 104, job_w, 12, SELECT);
+        lv_obj_set_style_radius(track, 6, 0);
+        job_bar = bar(track, job_x = job_place(), 0, job_w / 4, 12, HOT);
+        lv_obj_set_style_radius(job_bar, 6, 0);
+        label(o, t(T_WAIT), 22, 138, in, &lv_font_montserrat_20, TEXT, LV_TEXT_ALIGN_CENTER);
+        if (job.cmd != REMOVE) label(o, t(T_KEEP_USB), 22, 178, in, &lv_font_montserrat_20, MUTED, LV_TEXT_ALIGN_CENTER);
+        return;
+    }
+    if (restart) label(o, t(T_RESTART_APPLY), 22, 102, in, &lv_font_montserrat_20, MUTED, LV_TEXT_ALIGN_CENTER);
+    s = bar(o, (w - 180) / 2 - 2, 162, 180, 42, SELECT);
+    lv_obj_set_style_radius(s, 4, 0);
+    lv_obj_set_style_border_width(s, 1, 0);
+    lv_obj_set_style_border_color(s, lv_color_hex(FOCUS), 0);
+    bar(s, 0, 0, 5, 40, HOT);
+    label(s, "OK", 8, 9, 162, &lv_font_montserrat_20, TEXT, LV_TEXT_ALIGN_CENTER);
+}
+
+static void begin_job(unsigned cmd, const Item *p)
+{
+    memset(&job, 0, sizeof job);
+    job.at = JOB_WAITS; job.cmd = cmd;
+    if (p) {
+        strcpy(job.id, p->id); strcpy(job.name, p->name);
+        job.update = p->kind == 1;
+        strcpy(job.ver, p->kind == 1 ? p->upd : p->ver);
+    }
+    if (cf_manager_send(cmd, job.id)) job.at = JOB_FAILED;
+}
+
+/* A new list came: has it ended, and how? */
+static int follow_job(void)
+{
+    unsigned i;
+    int there = 0, ok;
+    if (job.at != JOB_WAITS && job.at != JOB_RUNS) return 0;
+    if (state & BUSY) { job.at = JOB_RUNS; return 0; }
+    for (i = 0; i < count; ++i)
+        if (items[i].kind == 1 && !strcmp(items[i].id, job.id)) there = !strcmp(items[i].ver, job.ver) ? 2 : 1;
+    ok = job.cmd == COPY_LOGS ? (state & COPIED) != 0 : job.cmd == REMOVE ? !there : there == 2;
+    if (job.at == JOB_WAITS) { /* perhaps a list from before it began, which can still tell how the last copy of the logs went */
+        if (job.cmd == COPY_LOGS && job.ms < 1000u) return 0;
+        if (!ok && !(job.cmd == COPY_LOGS && (state & NOT_COPIED)) && job.ms < JOB_START_MS) return 0;
+    }
+    job.at = ok ? JOB_DONE : JOB_FAILED;
+    return 1;
+}
+
 static void draw(void)
 {
     int i, w = W / TABS;
     lv_obj_t *s = lv_scr_act();
     lv_obj_clean(s);
+    job_bar = 0;
     lv_obj_set_style_bg_color(s, lv_color_hex(BG), 0);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
     lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
@@ -375,6 +476,7 @@ static void draw(void)
         l = label(o, t(T_TAB_INSTALLED + (unsigned)i), 2, 9, w - 10, &cf_font_16, i == tab ? TEXT : MUTED, LV_TEXT_ALIGN_CENTER);
         lv_obj_set_style_text_letter_space(l, 1, 0);
     }
+    if (job.at) draw_job();
 }
 
 static void leave_detail(void) { detail = -1; info = 0; focus = 0; armed = 0; }
@@ -389,11 +491,11 @@ static void push(void)
         if (on == BACK_BUTTON) leave_detail();
         else if (state & BUSY) return;
         else if (on == MAIN_BUTTON && (p->kind == 2 || p->upd[0])) {
-            cf_manager_send(INSTALL, p->id);
+            begin_job(INSTALL, p);
             leave_detail();
         } else if (on == REMOVE_BUTTON) {
             if (!armed) { armed = 1; return; }
-            cf_manager_send(REMOVE, p->id);
+            begin_job(REMOVE, p);
             leave_detail();
         } else if (on == ENABLE_ROW) cf_manager_send(ENABLE, p->id);
         else if (on == AUTO_ROW) cf_manager_send(AUTOSTART, p->id);
@@ -403,7 +505,7 @@ static void push(void)
     if (tab != SETTINGS) { detail = map[focus]; focus = 0; }
     else if (focus == S_LOGGING) cf_manager_send(LOGGING, "");
     else if (focus == S_LANGUAGE) cf_manager_send(LANGUAGE, "");
-    else if (focus == S_LOGS) { if (!(state & BUSY)) cf_manager_send(COPY_LOGS, ""); }
+    else if (focus == S_LOGS) { if (!(state & BUSY)) begin_job(COPY_LOGS, 0); }
     else if (focus == S_INFO) { info = 1; focus = 0; armed = 0; }
     else if (!armed) armed = 1;
     else { armed = 0; cf_manager_send(RESTART, ""); }
@@ -413,6 +515,14 @@ static int key(const CicFwKeyEventV1 *k)
 {
     int step = 0;
     if (!k->pressed) return 1;
+    if (job.at == JOB_DONE || job.at == JOB_FAILED) { /* OK */
+        if (k->key == CICFW_KEY_PUSH || k->key == CICFW_KEY_BACK) { job.at = NO_JOB; draw(); }
+        return 1;
+    }
+    if (job.at) { /* it goes on without the manager, and the window is there again on return */
+        if (k->key == CICFW_KEY_BACK) cfw_hmi_fullscreen(0);
+        return 1;
+    }
     if (k->key == CICFW_KEY_CW || k->key == CICFW_KEY_DOWN) step = 1;
     if (k->key == CICFW_KEY_CCW || k->key == CICFW_KEY_UP) step = -1;
     if (step && !info) {
@@ -452,10 +562,14 @@ void cf_manager_item(CfAppMsg *m)
     }
     /* end of the list: m->c = state bits, language in use and chosen */
     i = staged_n; staged_n = 0;
-    if (listed && i == count && m->c == state && !memcmp(items, staged, i * sizeof *items)) return;
+    if (listed && i == count && m->c == state && !memcmp(items, staged, i * sizeof *items)) {
+        if (follow_job() && W) draw();
+        return;
+    }
     if (detail >= 0 && (detail >= (int)i || strcmp(items[detail].id, staged[detail].id))) leave_detail();
     memcpy(items, staged, i * sizeof *items);
     count = i; state = m->c; listed = 1;
+    follow_job();
     if (detail >= 0 && focus >= buttons()) focus = buttons() - 1;
     if (W) draw();
 }
@@ -475,7 +589,14 @@ static void visible(int on)
 static void tick(uint32_t ms)
 {
     since += ms;
-    if (since >= 2000u) { since = 0; cf_manager_send(REFRESH, ""); }
+    if (job.at == JOB_WAITS || job.at == JOB_RUNS) {
+        job.ms += ms;
+        if (job_bar) {
+            int x = job_place();
+            if (x - job_x > 5 || job_x - x > 5) lv_obj_set_x(job_bar, (lv_coord_t)(job_x = x));
+        }
+    }
+    if (since >= (job.at == JOB_WAITS || job.at == JOB_RUNS ? 500u : 2000u)) { since = 0; cf_manager_send(REFRESH, ""); }
 }
 
 static const CfwApp app = {

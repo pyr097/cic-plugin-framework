@@ -4,6 +4,16 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.7 Release 3
+
+Changes since 0.12.7 Release 2.
+
+- **A window in the app manager while it works.** Installing, updating or removing an app and copying the logs showed only a small text at the top right, so
+  the manager seemed to hang. Now a window with a moving bar asks to wait and not to remove the USB stick. When it ends, the window says if it worked and if
+  the CIC has to be restarted. BACK leaves the manager meanwhile; the work goes on.
+
+**Unchanged:** everything else. Apps need no changes.
+
 ## 0.12.7 Release 2
 
 Changes since 0.12.7 Release 1.

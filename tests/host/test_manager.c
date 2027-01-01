@@ -91,6 +91,29 @@ static void list(unsigned state, unsigned lang)
     cf_manager_item(&m);
 }
 
+/* The same with "Live Monitor" and "Trip Log" as given (0: not installed), and without "BMW Diagnostics" if asked. */
+static void after(unsigned state, unsigned lang, const char *live, const char *trip, int diag)
+{
+    CfAppMsg m;
+    item(1, 0, "e90-n57-monitor", "Live Monitor", live, 0);
+    if (diag) item(1, 2, "diag", "BMW Diagnostics", "1.0.0", 0);
+    item(1, 0, "alerts", "BMW Alerts", "1.0.0", 0);
+    item(1, 0, "xdrive", "xDrive", "1.0.0", 0);
+    if (trip) item(1, 0, "trip", "Trip Log", trip, 0);
+    memset(&m, 0, sizeof m);
+    m.c = state | lang << 8 | lang << 12;
+    cf_manager_item(&m);
+}
+
+static int shows(lv_obj_t *o, const char *text)
+{
+    unsigned i;
+    if (lv_obj_check_type(o, &lv_label_class) && !strcmp(lv_label_get_text(o), text)) return 1;
+    for (i = 0; i < lv_obj_get_child_cnt(o); ++i) if (shows(lv_obj_get_child(o, i), text)) return 1;
+    return 0;
+}
+#define WINDOW_OK shows(lv_scr_act(), "OK")
+
 static void press(const CfwApp *a, unsigned key)
 {
     CicFwKeyEventV1 k;
@@ -128,6 +151,19 @@ int main(int argc, char **argv)
             shot("detail", lang);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 2 && !strcmp(sent_id, "e90-n57-monitor"));
+            /* The window: nothing else can be chosen until it has ended, and a list from before it began ends nothing. */
+            shot("window-update", lang);
+            list(0, lang); assert(!WINDOW_OK);
+            list(1, lang); for (i = 0; i < 30; ++i) a->tick(20);
+            sent = 99;
+            press(a, CICFW_KEY_PUSH); press(a, CICFW_KEY_RIGHT); press(a, CICFW_KEY_CW);
+            assert(sent == 99 && !WINDOW_OK);
+            press(a, CICFW_KEY_BACK); assert(sent == 100); /* leaves the manager; it goes on */
+            after(2, lang, "0.9.2", 0, 1); assert(WINDOW_OK);
+            shot("window-updated", lang);
+            press(a, CICFW_KEY_CW); assert(WINDOW_OK);
+            press(a, CICFW_KEY_PUSH); assert(!WINDOW_OK);
+            list(0, lang);
             press(a, CICFW_KEY_CW);
             press(a, CICFW_KEY_PUSH);
             press(a, CICFW_KEY_CW); press(a, CICFW_KEY_CW);
@@ -137,6 +173,11 @@ int main(int argc, char **argv)
             shot("remove", lang);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 3 && !strcmp(sent_id, "diag"));
+            list(1, lang);
+            shot("window-remove", lang);
+            after(0, lang, "0.9.2", 0, 0); assert(WINDOW_OK);
+            shot("window-removed", lang);
+            press(a, CICFW_KEY_BACK); assert(!WINDOW_OK);
             list(1, lang);
             press(a, CICFW_KEY_RIGHT);
             shot("usb", lang);
@@ -149,6 +190,20 @@ int main(int argc, char **argv)
             list(0, lang);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 2 && !strcmp(sent_id, "trip"));
+            shot("window-install", lang);
+            list(1, lang);
+            if (lang & 1) { after(0, lang, "0.9.1", "0.3.0", 1); shot("window-installed", lang); }
+            else { list(0, lang); shot("window-failed", lang); }
+            assert(WINDOW_OK);
+            press(a, CICFW_KEY_PUSH);
+            list(0, lang);
+            /* never begun: it says so after a few seconds */
+            press(a, CICFW_KEY_PUSH); press(a, CICFW_KEY_CW); press(a, CICFW_KEY_PUSH);
+            for (i = 0; i < 290; ++i) a->tick(20);
+            list(0, lang); assert(!WINDOW_OK);
+            for (i = 0; i < 20; ++i) a->tick(20);
+            list(0, lang); assert(WINDOW_OK);
+            press(a, CICFW_KEY_PUSH);
             /* the page of an app: enable, autostart and status */
             press(a, CICFW_KEY_LEFT);
             item(1, 16 | 8 | 32, "e90-n57-monitor", "Live Monitor", "0.9.1", 0);
@@ -178,7 +233,12 @@ int main(int argc, char **argv)
             press(a, CICFW_KEY_CW);
             press(a, CICFW_KEY_PUSH);
             assert(sent == 8);
-            list(8, lang);
+            list(8, lang); assert(!WINDOW_OK); /* of the copy before */
+            list(1, lang);
+            shot("window-logs", lang);
+            list(8, lang); assert(WINDOW_OK);
+            shot("window-copied", lang);
+            press(a, CICFW_KEY_PUSH);
             shot("copied", lang);
             press(a, CICFW_KEY_CW);
             press(a, CICFW_KEY_PUSH);
