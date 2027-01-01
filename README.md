@@ -41,6 +41,8 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - **Copy logs to USB** from the manager.
 - **Information** page: version, free space, apps installed and running, and apps closed by an error.
 - **Faster drawing**: CFW measures whether the graphics chip of the CIC copies the picture faster than the processor, and uses the faster way.
+- **An app that needs the car for itself gets it at once**: CFW closes its shared connection, and the other apps read again when it is done. xDrive uses this to switch.
+- **A window while the manager works** on installing, updating, removing or copying logs, which says at the end if it worked.
 - The USB installer checks the free space on the hard disk of the CIC first, and changes nothing when it is full.
 - The USB installer is in English only.
 
@@ -48,7 +50,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 
 - The manager has no Open button: apps open from their own BMW menu entry. The [BMW list](#app-manager), still available, has one.
 
-The version number is that of the original. The app API only gains two events, and the USB layout is the same, so apps
+The version number is that of the original. The app API only gains two events and one function (`cicfw_diagc_hold`), and the USB layout is the same, so apps
 made for CFW 0.12.0 need no changes. This version is tested on a PC and in a car: a **BMW E92 330d from 2010** (N57)
 with CIC HIGH. Compatibility with other cars and CIC versions comes from the
 original project.
