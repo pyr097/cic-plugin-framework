@@ -11,6 +11,7 @@ Changes since 0.12.7 Release 2.
 - **A window in the app manager while it works.** Installing, updating or removing an app and copying the logs showed only a small text at the top right, so
   the manager seemed to hang. Now a window with a moving bar asks to wait and not to remove the USB stick. When it ends, the window says if it worked and if
   the CIC has to be restarted. BACK leaves the manager meanwhile; the work goes on.
+- The small state text at the top right is gone. A pending restart is shown in the window and in the **Settings** tab.
 
 **Unchanged:** everything else. Apps need no changes.
 

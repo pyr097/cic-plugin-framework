@@ -79,7 +79,7 @@ While an app is installed, updated or removed, or the logs are copied, a window 
 | --- | --- |
 | ![Window with a moving bar: Updating, please wait](docs/images/manager-window.png) | ![Window: Installed, with an OK button](docs/images/manager-window-done.png) |
 
-The top right shows if CFW is ready or if a restart is pending. *Pictures rendered on a PC from the code of the manager, with
+If a restart is pending, **Settings** in the manager says so. *Pictures rendered on a PC from the code of the manager, with
 sample apps.*
 
 On the page of an app:

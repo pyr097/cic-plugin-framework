@@ -41,7 +41,7 @@ enum { INSTALLED, USB, SETTINGS, TABS };
 
 /* The first five without accents, which the fonts of LVGL do not have; the rest is in letters.c. */
 enum {
-    T_TAB_INSTALLED, T_TAB_USB, T_TAB_SETTINGS, T_INSTALLED, T_USB, T_SETTINGS, T_WORKING, T_PENDING, T_READY,
+    T_TAB_INSTALLED, T_TAB_USB, T_TAB_SETTINGS, T_INSTALLED, T_USB, T_SETTINGS,
     T_BACK, T_INSTALL, T_UPDATE, T_CURRENT, T_REMOVE, T_AGAIN, T_VERSION, T_ON_USB, T_NEEDS_FW,
     T_NONE_USB, T_NONE, T_LOGGING, T_ON, T_OFF, T_LANGUAGE, T_RESTART, T_RESTART_APPLY, T_RESTART_AGAIN,
     T_COPY_LOGS, T_COPIED, T_NOT_COPIED, T_INFO, T_START_WITH, T_APP_STATE, T_ENABLED, T_DISABLED, T_YES, T_NO,
@@ -62,12 +62,6 @@ static const char *const texts[TEXTS][CF_LANGS - 1] = {
      "Nieuwe apps op USB", "Apps novas no USB", "Nowe aplikacje na USB", "Новые приложения на USB"},
     {"Settings", "Ajustes", "Einstellungen", "Reglages", "Impostazioni",
      "Instellingen", "Definições", "Ustawienia", "Настройки"},
-    {"Working...", "En curso...", "Vorgang laeuft...", "En cours...", "In corso...",
-     "Bezig...", "Em curso...", "Praca...", "Выполняется..."},
-    {"Restart pending", "Reinicio pendiente", "Neustart ausstehend", "Redemarrage en attente", "Riavvio in sospeso",
-     "Herstart nodig", "Reinício pendente", "Oczekuje na restart", "Нужен перезапуск"},
-    {"Ready", "Listo", "Bereit", "Pret", "Pronto",
-     "Gereed", "Pronto", "Gotowe", "Готово"},
     {"Back", "Volver", "Zurueck", "Retour", "Indietro",
      "Terug", "Voltar", "Wstecz", "Назад"},
     {"Install", "Instalar", "Installieren", "Installer", "Installa",
@@ -459,9 +453,6 @@ static void draw(void)
     if (!listed) return; /* the list comes at once, with the language */
     label(s, info ? t(T_INFO) : detail >= 0 ? items[detail].name : t(T_INSTALLED + (unsigned)tab), 24, 10, W / 2,
           &lv_font_montserrat_20, CAPTION, LV_TEXT_ALIGN_LEFT);
-    label(s, t(state & BUSY ? T_WORKING : state & COPIED ? T_COPIED : state & NOT_COPIED ? T_NOT_COPIED :
-               state & PENDING ? T_PENDING : T_READY), W - 316, 12, 300,
-          &cf_font_16, TEXT, LV_TEXT_ALIGN_RIGHT);
     if (info) draw_info();
     else if (detail >= 0) draw_detail();
     else draw_list();
