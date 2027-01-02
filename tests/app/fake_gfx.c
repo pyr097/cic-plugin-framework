@@ -4,12 +4,23 @@
 #include <unistd.h>
 static void put(const char *what)
 { FILE *f = fopen(getenv("CFW_FAKE_GFX_LOG"), "a"); if (f) { fprintf(f, "%s %ld\n", what, (long)getpid()); fclose(f); } }
+/* CFW_FAKE_GFX_SLOW_MS: the first present blocks that long once - GF starved while the CIC boots. */
+static void slow(void)
+{
+    static int done;
+    const char *ms;
+    if (done || !(ms = getenv("CFW_FAKE_GFX_SLOW_MS"))) return;
+    done = 1;
+    put("slow-begin");
+    usleep((useconds_t)atol(ms) * 1000u);
+    put("slow-end");
+}
 static int g_open(void **c, int *w, int *h) { *c = (void *)1; *w = 800; *h = 480; put("open"); return 0; }
-static int g_present(void *c, const unsigned char *p, unsigned s) { (void)c; (void)p; (void)s; put("full"); return 0; }
+static int g_present(void *c, const unsigned char *p, unsigned s) { (void)c; (void)p; (void)s; slow(); put("full"); return 0; }
 static int g_close(void *c) { (void)c; put("close"); return 0; }
 static int g_restore(void) { put("restore"); return 0; }
 static int g_rect(void *c, const unsigned char *p, unsigned s, int x, int y, int w, int h)
-{ (void)c; (void)p; (void)s; if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 800 || y + h > 480) put("BAD"); return 0; }
+{ (void)c; (void)p; (void)s; slow(); if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 800 || y + h > 480) put("BAD"); return 0; }
 static int g_rects(void *c, const unsigned char *p, unsigned s, const CicFwGfxRect *r, unsigned n)
 { unsigned i; for (i = 0; i < n; ++i) g_rect(c, p, s, r[i].x, r[i].y, r[i].w, r[i].h); return 0; }
 static const CicFwGfxV1 gfx = {1, sizeof gfx, g_open, g_present, g_close, g_restore, g_rect, g_rects};

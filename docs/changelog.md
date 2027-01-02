@@ -4,6 +4,17 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.7 Release 6
+
+Changes since 0.12.7 Release 5.
+
+- **An app is no longer closed for being slow while the CIC starts.** The CIC is so busy then that one picture can take longer than the 8 seconds CFW waited. The app was
+  closed, and its entry opened only when pressed again. CFW now waits 20 seconds, and the app reports before each long step of a picture.
+- An app that has to leave the screen, for example for the camera, still gets 8 seconds and no more.
+- By [tdottlaps](https://github.com/tdottlaps/cic-plugin-framework), adapted.
+
+**Unchanged:** everything else. Apps need no changes.
+
 ## 0.12.7 Release 5
 
 Changes since 0.12.7 Release 4.

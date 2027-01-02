@@ -21,6 +21,9 @@
 #ifndef CF_APP_HANG_MS
 #define CF_APP_HANG_MS   CF_APP_SILENCE_MS
 #endif
+#ifndef CF_APP_HIDE_MS
+#define CF_APP_HIDE_MS   8000u  /* the same just after it had to leave the screen: its picture may cover the camera */
+#endif
 #ifndef CF_APP_STABLE_MS
 #define CF_APP_STABLE_MS 60000u /* this long without a failure forgets the earlier ones */
 #endif
@@ -50,6 +53,8 @@ typedef struct {
     int visible, ready;
     int page, page_shown;        /* a BMW page or screen of the app is open; it is in front */
     unsigned page_ms;
+    int left;                    /* it had to leave the screen, at left_ms */
+    unsigned left_ms;
     int boot;                    /* tell it that the user did not open it */
     int running, crashed;        /* for the manager */
     unsigned flags;
@@ -112,6 +117,8 @@ static void set_visible(State *s, int on)
 {
     if (s->visible == on) return;
     s->visible = on;
+    s->left = !on;
+    s->left_ms = now_ms();
     if (!on) s->head = s->count = 0; /* keys of an old focus must not run later */
     push(s, CF_APP_VISIBLE, (unsigned)on, 0, 0);
 }
@@ -408,7 +415,7 @@ static void *worker(void *arg)
     int status, i;
     for (;;) {
         int stop, launch;
-        unsigned now;
+        unsigned now, silence;
         pthread_mutex_lock(&s->lock);
         stop = s->stop;
         launch = s->launch;
@@ -447,8 +454,12 @@ static void *worker(void *arg)
             ended(s, &p, failed, why);
             continue;
         }
+        pthread_mutex_lock(&s->lock);
         now = now_ms();
-        if (s->ready ? now - s->beat > CF_APP_HANG_MS : now - s->started > CF_APP_START_MS) {
+        if (s->left && now - s->left_ms > CF_APP_HANG_MS) s->left = 0;
+        silence = s->left && CF_APP_HIDE_MS < CF_APP_HANG_MS ? CF_APP_HIDE_MS : CF_APP_HANG_MS;
+        pthread_mutex_unlock(&s->lock);
+        if (s->ready ? now - s->beat > silence : now - s->started > CF_APP_START_MS) {
             const char *why = s->ready ? "app: no answer, closed" : "app: did not start in time, closed";
             kill(s->pid, SIGKILL);
             while (waitpid(s->pid, &status, 0) < 0 && errno == EINTR) {}

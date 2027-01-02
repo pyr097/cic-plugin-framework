@@ -33,7 +33,7 @@ LV_FONT_DECLARE(cf_icons) /* icons.c */
 #define DANGER_BG 0x3a1210
 #define DANGER_ON 0x6e2018
 
-#define VERSION "0.12.7 Release 5" /* the first part: CF_VERSION_TEXT in runtime.c */
+#define VERSION "0.12.7 Release 6" /* the first part: CF_VERSION_TEXT in runtime.c */
 #ifndef CF_MANAGER_DISK
 #define CF_MANAGER_DISK "/mnt/hbdebug"
 #endif

@@ -773,9 +773,12 @@ static int paint(uint32_t elapsed)
     static struct { unsigned frames, draw, send; } spent; /* only frames that changed something */
     int rc = 0;
     uint32_t t0 = cfw_time_ms(), t1;
+    /* While the CIC boots, one frame can take seconds: each long step begins with a sign of life. */
+    signal_up(CF_APP_BEAT, 0, 0);
     lv_tick_inc(elapsed);
     lv_timer_handler();
     t1 = cfw_time_ms();
+    signal_up(CF_APP_BEAT, 0, 0);
     if (need_full) rc = gfx->present(overlay, pixels, (unsigned)width * 4u);
     else if (dirty && change_count > 0 && gfx->struct_size >= CICFW_GFX_RECTS_SIZE)
         rc = gfx->present_rects(overlay, pixels, (unsigned)width * 4u, changes, (unsigned)change_count);

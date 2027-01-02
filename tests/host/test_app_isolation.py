@@ -46,6 +46,8 @@ class IsolationTests(unittest.TestCase):
             jobs.append([*flags, *strict, '-fPIC', '-shared', ROOT / 'examples/app-demo/app.c', '-o', app / 'app.so'])
             jobs.append([*flags, *strict, '-DCF_APP_HANG_MS=2500u', '-DCF_APP_RETRY_MS=300u', ROOT / 'tests/app/harness.c',
                          ROOT / 'src/app/supervisor.c', ROOT / 'src/runtime/lang.c', '-pthread', '-o', t / 'harness'])
+            jobs.append([*flags, *strict, ROOT / 'tests/app/slowpaint.c', ROOT / 'src/app/supervisor.c', ROOT / 'src/runtime/lang.c',
+                         '-pthread', '-o', t / 'slowpaint'])  # with the times of the car
             with ThreadPoolExecutor(4) as pool:
                 for r in pool.map(lambda c: subprocess.run([str(x) for x in c], capture_output=True, text=True), jobs):
                     self.assertEqual(r.returncode, 0, r.stderr)
@@ -58,6 +60,14 @@ class IsolationTests(unittest.TestCase):
                             '-o', str(t / 'cicfw-app')], check=True)
             ini = (ROOT / 'examples/app-demo/plugin.ini').read_text(encoding='utf-8')
             (app / 'plugin.ini').write_text(ini + '\ndata=shared-folder\n', encoding='utf-8', newline='\n')
+            # A picture that takes 10 s while the CIC starts is not a hang; one that holds the screen back is.
+            for how, wait in ([], '10000'), (['hide'], '30000'):
+                slow = t / ('slow%d.log' % len(how))
+                r = subprocess.run([str(t / 'slowpaint'), str(t / 'cicfw-app'), str(app), *how], timeout=60,
+                                   env=dict(os.environ, CFW_FAKE_GFX_LOG=str(slow), CFW_FAKE_GFX_SLOW_MS=wait))
+                self.assertEqual(r.returncode, 0)
+                self.assertIn('slow-begin', slow.read_text())
+            shutil.rmtree(t / 'data', ignore_errors=True)
             log = t / 'gfx.log'
             subprocess.run([*flags, '-w', str(ROOT / 'src/diag/diagd.c'), str(ROOT / 'src/diag/moip.c'), '-o', str(t / 'cfwdiagd')],
                            check=True)

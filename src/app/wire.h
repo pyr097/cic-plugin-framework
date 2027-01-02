@@ -38,7 +38,7 @@ enum {
     CF_APP_MGR_CMD    /* manager only: a CF_CMD_*, text = app id */
 };
 /* Same values as in cicfw/app.h, which HmiMain code cannot include (LVGL); host.c compares them. */
-#define CF_APP_SILENCE_MS 8000u
+#define CF_APP_SILENCE_MS 20000u
 #define CF_APP_BACKGROUND 1u
 #define CF_APP_LIST 1u /* HMI ids */
 #define CF_APP_SHOWN 2u

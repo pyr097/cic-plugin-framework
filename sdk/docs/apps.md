@@ -47,7 +47,8 @@ the app wants. The rest stay empty. The [template](../templates/app/app.c) is a 
 | `language`, `data` | CIC language; values of the car asked for in `data_mask` |
 
 All callbacks run on the same thread, one at a time, so an app needs no locks between them. LVGL is used only there.
-A callback that takes longer than `CFW_APP_HANG_MS` ends the app.
+A callback that takes longer than `CFW_APP_HANG_MS` (20 s) ends the app, or 8 s when the app has just been told to leave the screen. Drawing a frame and sending it to the screen count apart, so a
+frame that is slow while the CIC boots does not end the app.
 
 An app with `CFW_APP_OWN_UI` builds its own LVGL screen, which must be opaque: LVGL draws straight into the frame. After a
 slow frame CFW rests as long as it took (300 ms at most), so `tick` may come less often.

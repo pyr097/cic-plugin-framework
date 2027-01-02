@@ -20,7 +20,7 @@ control units.
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.7; this is **0.12.7 Release 5**. Compared with the original:
+0.12.7; this is **0.12.7 Release 6**. Compared with the original:
 
 **Look**
 
@@ -312,5 +312,5 @@ Attribution and third-party terms: [NOTICE.md](NOTICE.md). This fork is distribu
   [josemalm32](https://github.com/josemalm32).
 - The look follows the fork of [cic-live-monitor](https://github.com/josemalm32/cic-live-monitor), also by josemalm32.
 - [Jpo805](https://github.com/Jpo805) wrote the disk space check of the installer.
-- [tdottlaps](https://github.com/tdottlaps) wrote the faster drawing.
+- [tdottlaps](https://github.com/tdottlaps) wrote the faster drawing and found why an app could be closed while the CIC starts.
 - Graphics use [LVGL](https://lvgl.io) and its Montserrat font.

@@ -5,7 +5,7 @@
  * HmiMain never runs app code and never waits for it.
  *
  * Every callback runs on the app thread, one at a time. A callback that takes longer than
- * CFW_APP_HANG_MS ends the app: slow work belongs in a job.
+ * CFW_APP_HANG_MS ends the app: slow work belongs in a job. Drawing a frame and sending it to the screen count apart.
  * The structures only grow at the end; struct_size tells which fields exist. */
 #ifndef CICFW_APP_H
 #define CICFW_APP_H
@@ -20,7 +20,7 @@ extern "C" {
 
 #define CFW_APP_ABI 1u
 #define CFW_APP_QUERY_SYMBOL "cfw_app_query"
-#define CFW_APP_HANG_MS 8000u
+#define CFW_APP_HANG_MS 20000u /* 8000 before 0.12.7 Release 6 */
 
 /* flags */
 #define CFW_APP_BACKGROUND 1u /* keeps running after its screen closes; restarted if it fails */
