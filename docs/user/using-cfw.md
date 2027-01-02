@@ -24,7 +24,7 @@ again returns to the CIC settings. With a file `cicfw-classic` on the USB stick,
 
 | Box | What it opens |
 |---|---|
-| Live Monitor, Diagnostics, Service, xDrive | the app, on the whole screen. Each box is there only while its app is installed and turned on. BACK from the app returns to the boxes |
+| Performance, Diagnostics, Service, xDrive | the app, on the whole screen. Each box is there only while its app is installed and turned on. BACK from the app returns to the boxes |
 | Plugins | every installed app and the new ones on the USB stick |
 | Settings | the settings of CFW |
 
@@ -40,7 +40,7 @@ running. Press to reach its buttons:
 | Open | opens the app. For apps without a box of their own this is the way from CFW |
 | Install / Update | takes the version on the USB stick |
 | Turn off / Turn on | an app that is turned off stays installed but does not open or start |
-| Autostart: on / off | the app starts in the background with the car. Only for apps that can. Diagnostics follows Live Monitor until it is changed |
+| Autostart: on / off | the app starts in the background with the car. Only for apps that can. Diagnostics follows Performance until it is changed |
 | Remove | asks for a second press |
 
 ### Settings
@@ -89,7 +89,7 @@ Versions are compared for equality only: a different version on the USB is offer
 Each installed app gets its own entry in the BMW section named in its `plugin.ini` (`menu=`):
 
 - A **native** app opens its page directly. iDrive BACK leaves it.
-- An **isolated** app (`type=app`) opens its page too, or goes straight to the full screen if it asks for it, as Live Monitor does.
+- An **isolated** app (`type=app`) opens its page too, or goes straight to the full screen if it asks for it, as Performance does.
 - An **exec** app (own process, own graphics) shows `Open <name>`; the program starts only when you press it.
 - The row of a removed app turns grey and disappears the next time the CIC starts.
 

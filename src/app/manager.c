@@ -202,7 +202,7 @@ static const char *const texts[TEXTS][CF_LANGS - 1] = {
 
 /* The boxes of the first screen, as far as the app is there. Any other app opens from its page in Plugins. */
 static const struct { const char *id, *name; int text, icon; } known[] = {
-    {"n57-monitor", "Live Monitor", -1, 0},
+    {"n57-monitor", "Performance", -1, 0},
     {"n57-diagnostics", 0, T_DIAGNOSTICS, 1},
     {"n57-service", 0, T_SERVICE, 2},
     {"cic-xdrive", "xDrive", -1, 3},

@@ -10,12 +10,12 @@ CFW adds **Settings > CFW** to the CIC (QNX 6.3, SH4). Each app gets its own ent
 information or Multimedia. Apps can draw native BMW screens, use their own graphics, start with the car and read the car's
 control units.
 
-![CFW: boxes for Live Monitor, Diagnostics, Service, xDrive, Plugins and Settings](docs/images/home.png)
+![CFW: boxes for Performance, Diagnostics, Service, xDrive, Plugins and Settings](docs/images/home.png)
 
 > [!TIP]
 > **Recommended way to install:** [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite), a Windows app that makes the USB stick for you. [How](#recommended-bmw-cic-usb-suite)
 
-**See what it can run:** Live Monitor, Diagnostics, Service and xDrive, in [apps for CFW](#apps-for-cfw).
+**See what it can run:** Performance, Diagnostics, Service and xDrive, in [apps for CFW](#apps-for-cfw).
 
 ## What's new:
 
@@ -47,7 +47,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - **Service functions**: an app may reset service items, register a battery and reset learned values. CFW knows the exact requests and refuses every other write.
 - The USB installer is in English only.
 
-The version number is that of the original. Apps made for CFW 0.12.0 need no changes. [Live Monitor](https://github.com/pyr097/cic-live-monitor) from 0.9.7 Release 11 on, with
+The version number is that of the original. Apps made for CFW 0.12.0 need no changes. [Performance](https://github.com/pyr097/cic-live-monitor) (Live Monitor until now) from 0.9.7 Release 11 on, with
 Diagnostics and Service, needs **this** CFW: the original one does not have what they use and refuses them. This version is tested on a PC and in a car: a **BMW E92 330d from 2010** (N57)
 with CIC HIGH. Compatibility with other cars and CIC versions comes from the
 original project.
@@ -66,11 +66,11 @@ original project.
 
 Open **Settings > CFW**: the boxes open. An app has its box as soon as it is installed. Without any app there are only two:
 
-| With Live Monitor and xDrive installed | Without any plugin |
+| With Performance and xDrive installed | Without any plugin |
 | --- | --- |
-| ![Boxes for Live Monitor, Diagnostics, Service, xDrive, Plugins and Settings](docs/images/home.png) | ![Two boxes: Plugins and Settings](docs/images/home-empty.png) |
+| ![Boxes for Performance, Diagnostics, Service, xDrive, Plugins and Settings](docs/images/home.png) | ![Two boxes: Plugins and Settings](docs/images/home-empty.png) |
 | **Plugins: one that has an update** | **Plugins: a new one on the USB stick** |
-| ![List of the plugins and the page of Live Monitor](docs/images/manager-detail.png) | ![A plugin on the USB stick with its Install button](docs/images/manager-usb.png) |
+| ![List of the plugins and the page of Performance](docs/images/manager-detail.png) | ![A plugin on the USB stick with its Install button](docs/images/manager-usb.png) |
 | **Settings** | **Remove asks again** |
 | ![Language, plugins in the BMW menus, logging, logs, restart, about](docs/images/manager-settings.png) | ![Remove: press again](docs/images/manager-remove.png) |
 
@@ -88,7 +88,7 @@ On the page of an app:
 
 - **Open.** The same as its box. Apps that have no box of their own open from here or from their BMW menu entry.
 - **Turn off / Turn on.** An app that is turned off stays installed but does not open or start.
-- **Autostart: on / off.** The app starts in the background when the car does. Live Monitor uses it for its pop-ups, and Diagnostics goes with it to
+- **Autostart: on / off.** The app starts in the background when the car does. Performance uses it for its pop-ups, and Diagnostics goes with it to
   record the particulate filter.
 
 In **Settings**:
@@ -113,7 +113,7 @@ in. Use it too if the full screen does not open.
 Each press on **Settings > Language** changes to the next one: Auto, English, Spanish, German, French, Italian,
 Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Settings > CFW**. The choice is remembered.
 
-- It changes the texts of CFW only. Each app has its own language: Live Monitor, for example, has the same setting.
+- It changes the texts of CFW only. Each app has its own language: Performance, for example, has the same setting.
 - On the screen of CFW, Spanish, German, French and Italian are written without accents. Dutch, Portuguese, Polish and Russian
   have all their letters.
 - The BMW lists are drawn by the CIC with its own font, which may not have every letter. In Polish they are written without the
@@ -124,14 +124,14 @@ Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Setting
 
 | App | What it does |
 |---|---|
-| [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data on the whole screen: boost, power, temperatures, acceleration times, charts |
+| [Performance](https://github.com/pyr097/cic-live-monitor) | live engine data on the whole screen: boost, power, temperatures, acceleration times, charts |
 | Diagnostics, [in the same ZIP](https://github.com/pyr097/cic-live-monitor#diagnostics) | fault codes of every control unit, particulate filter (DPF), engine check, intake and EGR, gearbox |
 | Service, [in the same ZIP](https://github.com/pyr097/cic-live-monitor#service) | reset service items, register a new battery, reset learned values of engine, gearbox and transfer case |
 | [xDrive](https://github.com/pyr097/cic-xdrive) | switch xDrive off and on, watch the transfer case and clear DSC faults |
 
-| Live Monitor: live engine data | Diagnostics: fault codes |
+| Performance: live engine data | Diagnostics: fault codes |
 | --- | --- |
-| [![Live Monitor: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![Diagnostics: fault codes of the engine](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/faults-list.png)](https://github.com/pyr097/cic-live-monitor#fault-codes) |
+| [![Performance: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![Diagnostics: fault codes of the engine](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/faults-list.png)](https://github.com/pyr097/cic-live-monitor#fault-codes) |
 | **Diagnostics: particulate filter** | **xDrive: switch it off and on** |
 | [![Diagnostics: particulate filter](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/dpf.png)](https://github.com/pyr097/cic-live-monitor#particulate-filter-dpf) | [![xDrive: main page](https://raw.githubusercontent.com/pyr097/cic-xdrive/main/docs/images/main.png)](https://github.com/pyr097/cic-xdrive) |
 

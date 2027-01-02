@@ -8,7 +8,7 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 
 Changes since 0.12.7 Release 4.
 
-- **CFW opens with boxes.** `Settings > CFW` shows one box for each app it knows (Live Monitor, Diagnostics, Service, xDrive) as far as it is installed, and
+- **CFW opens with boxes.** `Settings > CFW` shows one box for each app it knows (Performance, Diagnostics, Service, xDrive) as far as it is installed, and
   always **Plugins** and **Settings**. A box opens its app on the whole screen, and BACK from the app returns to the boxes. Any other app opens from its page
   in **Plugins**, which has an **Open** button now. BACK from the boxes shows the CFW menu as before, and BACK again the CIC settings.
 - **Plugins and Settings have a list on the left and a panel on the right** instead of tabs. What was there before is still there.
@@ -21,7 +21,7 @@ Changes since 0.12.7 Release 4.
   request once, and refuses every other write as before. The app has to ask the user and check the car first.
 - **`min_framework=101`** asks for what this fork adds in this release. The original CFW refuses such an app and says that it needs a newer CFW.
 
-**Needs this release:** Live Monitor 0.9.7 Release 11 with Diagnostics and Service. **Unchanged:** older apps need no changes.
+**Needs this release:** Performance (called Live Monitor until now), Diagnostics and Service 0.9.7 Release 11. **Unchanged:** older apps need no changes.
 
 ## 0.12.7 Release 4
 

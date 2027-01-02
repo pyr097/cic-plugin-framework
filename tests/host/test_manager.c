@@ -92,7 +92,7 @@ static void end(unsigned state, unsigned lang)
 enum { MONITOR = 1, TOOLS = 2, XDRIVE = 4, OTHER = 8, ON_USB = 16, NEWER = 32, UPDATED = 64 };
 static void list(unsigned state, unsigned lang, unsigned what)
 {
-    if (what & MONITOR) item(1, 16 | 32, "n57-monitor", "Live Monitor", what & UPDATED ? "0.9.8" : "0.9.7.11", what & NEWER ? "0.9.8" : 0);
+    if (what & MONITOR) item(1, 16 | 32, "n57-monitor", "Performance", what & UPDATED ? "0.9.8" : "0.9.7.11", what & NEWER ? "0.9.8" : 0);
     if (what & TOOLS) {
         item(1, 16 | 8, "n57-diagnostics", "Diagnostics", "0.9.7.11", 0);
         item(1, 16 | 64, "n57-service", "Service", "0.9.7.11", 0);
@@ -145,10 +145,10 @@ int main(int argc, char **argv)
             const unsigned all = MONITOR | TOOLS;
             /* Only what is there has a box. Without plugins: Plugins and Settings. */
             list(0, lang, 0); shot("home-empty", lang);
-            assert(!shows(lv_scr_act(), "Live Monitor") && !shows(lv_scr_act(), "xDrive"));
+            assert(!shows(lv_scr_act(), "Performance") && !shows(lv_scr_act(), "xDrive"));
             list(0, lang, MONITOR); shot("home-one", lang);
             list(0, lang, all); shot("home", lang);
-            assert(shows(lv_scr_act(), "Live Monitor") && !shows(lv_scr_act(), "xDrive"));
+            assert(shows(lv_scr_act(), "Performance") && !shows(lv_scr_act(), "xDrive"));
             list(0, lang, all | XDRIVE | OTHER); shot("home-xdrive", lang);
             assert(shows(lv_scr_act(), "xDrive") && !shows(lv_scr_act(), "Trip Log"));
             /* A press opens; the window goes when the app has come over it, or tells that it did not. */
