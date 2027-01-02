@@ -74,6 +74,11 @@ int cicfw_diag_allowed(const unsigned char *req, unsigned size);
  * service are refused. cicfw_diag_allowed() itself stays read-only. */
 int cicfw_diag_clear_allowed(const unsigned char *req, unsigned size);
 
+/* 0.12.7 Release 5. Service functions: resets after work on the car (service items, new battery, learned values of engine and
+ * gearbox, wear counters of the transfer case). 1 = exactly one of the requests in the list of moip.c, for that
+ * control unit. Everything else that writes stays refused. Apps send them with cicfw_diagc_service(). */
+int cicfw_diag_service_allowed(unsigned target, const unsigned char *req, unsigned size);
+
 /* Pure helpers (no I/O), exposed for tests and tools. */
 int cicfw_moip_build_request(unsigned char *out, unsigned cap, unsigned tester, unsigned target,
                              const unsigned char *req, unsigned size);

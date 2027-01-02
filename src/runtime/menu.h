@@ -27,6 +27,7 @@
 #define CF_CMD_LANGUAGE 7 /* next language */
 #define CF_CMD_LOGS      8  /* copy the log files to the USB drive */
 #define CF_CMD_AUTOSTART 9  /* manager: start with the CIC, on or off */
+#define CF_CMD_MENUS     11 /* manager: entries of the apps in the BMW menus, on or off */
 #define CF_CMD_ENABLE    10 /* manager: app enabled or disabled */
 #define CF_CMD_NONE    0 /* solo volver a pintar */
 #define CF_CMD_OPEN    1 /* index = instalado */

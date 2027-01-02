@@ -41,7 +41,7 @@ class IsolationTests(unittest.TestCase):
                         for i, s in enumerate(sorted((LVGL / 'src').rglob('*.c')))]
             jobs.append([*flags, *strict, *paths, '-c', ROOT / 'src/app/host.c', '-o', t / 'host.o'])
             jobs += [[*flags, '-c', ROOT / s, '-o', t / (Path(s).stem + '.o')] for s in
-                     ('src/app/manager.c', 'src/app/font16.c','src/app/letters.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c', 'src/lvgl/contract.c')]
+                     ('src/app/manager.c', 'src/app/font16.c','src/app/letters.c', 'src/app/icons.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c', 'src/lvgl/contract.c')]
             jobs.append([*flags, *strict, '-fPIC', '-shared', ROOT / 'tests/app/fake_gfx.c', '-o', t / 'gfx.so'])
             jobs.append([*flags, *strict, '-fPIC', '-shared', ROOT / 'examples/app-demo/app.c', '-o', app / 'app.so'])
             jobs.append([*flags, *strict, '-DCF_APP_HANG_MS=2500u', '-DCF_APP_RETRY_MS=300u', ROOT / 'tests/app/harness.c',
@@ -56,7 +56,8 @@ class IsolationTests(unittest.TestCase):
             own = [str(o) for o in t.glob('*.o') if not o.name.startswith('lv')]
             subprocess.run(['gcc', '-rdynamic', '-Wl,--no-as-needed', *own, '-Wl,--whole-archive', str(archive), '-Wl,--no-whole-archive', '-lm', '-ldl', '-pthread',
                             '-o', str(t / 'cicfw-app')], check=True)
-            shutil.copyfile(ROOT / 'examples/app-demo/plugin.ini', app / 'plugin.ini')
+            ini = (ROOT / 'examples/app-demo/plugin.ini').read_text(encoding='utf-8')
+            (app / 'plugin.ini').write_text(ini + '\ndata=shared-folder\n', encoding='utf-8', newline='\n')
             log = t / 'gfx.log'
             subprocess.run([*flags, '-w', str(ROOT / 'src/diag/diagd.c'), str(ROOT / 'src/diag/moip.c'), '-o', str(t / 'cfwdiagd')],
                            check=True)
@@ -70,6 +71,7 @@ class IsolationTests(unittest.TestCase):
                 service.wait()
             self.assertTrue(car.sessions, 'the request reached the car')
             self.assertEqual(r.returncode, 0)
+            self.assertEqual([p.name for p in (t / 'data').iterdir()], ['shared-folder'], 'data= names the data folder')
             events = [line.split()[0] for line in log.read_text().splitlines()]
             self.assertEqual(events.count('restore'), 1, 'only the process killed on screen needs a restore')
             self.assertEqual(events.count('open'), events.count('close') + 1)

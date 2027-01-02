@@ -49,6 +49,11 @@ static void test_ini(void)
     CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\nexec=/bin/sh\n", &p) == CF_INI_BAD_ENTRY);
     CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\nexec=../x\n", &p) == CF_INI_BAD_ENTRY);
     CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\nexec=x\nmin_framework=1a\n", &p) == CF_INI_BAD_MINFW);
+    /* 101 and up: a level of this fork. with=: the app it works behind. */
+    CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\ntype=app\nmin_framework=101\nwith=n57-monitor\n", &p) == CF_INI_OK);
+    CHECK(p.min_framework == 101 && strcmp(p.with, "n57-monitor") == 0);
+    CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\ntype=app\nwith=../x\n", &p) == CF_INI_OK && !p.with[0]);
+    CHECK(cf_fw_enough(7, 7) && !cf_fw_enough(8, 7) && cf_fw_enough(100 + CF_FORK_LEVEL, 7) && !cf_fw_enough(101 + CF_FORK_LEVEL, 7));
     CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\ntype=native\nlib=a.so\nautostart=1\n", &p) == CF_INI_OK && p.autostart == 1);
     CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\ntype=native\nlib=a.so\n", &p) == CF_INI_OK && p.autostart == 0);
     CHECK(parse("[plugin]\nid=a\nname=b\nversion=1\ntype=native\nlib=a.so\nautostart=si\n", &p) == CF_INI_BAD_AUTOSTART);

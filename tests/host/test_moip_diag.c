@@ -84,6 +84,43 @@ int main(void)
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x3b\x00", 2));
     CHECK(!cicfw_diag_allowed(0, 0));
 
+    /* Service functions: exactly the requests of the list, each for its own control unit. */
+#define SERVICE(ecu, text) cicfw_diag_service_allowed(ecu, (const unsigned char *)text, sizeof text - 1u)
+    CHECK(SERVICE(0x12, "\x31\x30\x00\x10\x00"));
+    CHECK(SERVICE(0x12, "\x31\x01\xf0\x30\x00\x10\x00"));
+    CHECK(SERVICE(0x12, "\x31\x03"));
+    CHECK(SERVICE(0x12, "\x2e\x5f\xfc"));
+    CHECK(SERVICE(0x18, "\x31\xa0"));
+    CHECK(SERVICE(0x18, "\x11\x01"));
+    CHECK(SERVICE(0x19, "\x31\x31"));
+    CHECK(SERVICE(0x12, "\x2e\x10\x01\x01\x01\x64\x1f\x80\x00\x0f\xff\x0f\x3f\xff\x00"));
+    CHECK(SERVICE(0x29, "\x2e\x10\x01\x01\x02\x64\x1f\xff\xff"));
+    CHECK(SERVICE(0x60, "\x2e\x10\x01\x01\x20\x64\x1f\x80\x00\x0f\xff\x03\x1d\xff\x00"));
+    CHECK(SERVICE(0x60, "\x2e\x10\x01\x01\x20\x64\x1f\x03\x1d"));
+    /* Another control unit, another value, longer, shorter, several items, anything not in the list. */
+    CHECK(!SERVICE(0x18, "\x31\x30\x00\x10\x00"));
+    CHECK(!SERVICE(0x12, "\x31\xa0"));
+    CHECK(!SERVICE(0x12, "\x11\x01"));
+    CHECK(!SERVICE(0x40, "\x31\x03"));
+    CHECK(!SERVICE(0x12, "\x31\x30\xff\xff\xff"));
+    CHECK(!SERVICE(0x12, "\x31\x30\x00\x10"));
+    CHECK(!SERVICE(0x12, "\x31\x30\x00\x10\x00\x00"));
+    CHECK(!SERVICE(0x12, "\x2e\x5f\xfc\x00"));
+    CHECK(!SERVICE(0x12, "\x2e\xf1\x90\x00"));
+    CHECK(!SERVICE(0x12, "\x2e\xc0\x01\x01"));
+    CHECK(!SERVICE(0x12, "\x31"));
+    CHECK(!SERVICE(0x12, "\x2e\x10"));
+    CHECK(!SERVICE(0x60, "\x2e\x10\x01\x02\x01\x64\x1f\xff\xff"));
+    CHECK(!SERVICE(0x60, "\x2e\x10\x01\x01\x14\x64\x1f\xff\xff"));
+    CHECK(!SERVICE(0x60, "\x2e\x10\x01\x01\x01\x32\x1f\xff\xff"));
+    CHECK(!SERVICE(0x60, "\x2e\x10\x01\x01\x01\x64\x05\xff\xff"));
+    CHECK(!SERVICE(0x60, "\x2e\x10\x01\x01\x20\x64\x1f\x0d\x1d"));
+    CHECK(!SERVICE(0x60, "\x2e\x10\x01\x01\x01\x64\x1f\x61\x9e\x01\x19\x03\x1d\x18\x00"));
+    CHECK(!SERVICE(0x40, "\x2e\x10\x01\x01\x01\x64\x1f\xff\xff"));
+    /* None of them passes as a reading. */
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x31\x03", 2));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x30\xa0\x04", 3));
+
     if (!fails) printf("test_moip_diag OK\n");
     return fails ? 1 : 0;
 }

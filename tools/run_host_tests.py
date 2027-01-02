@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compila y ejecuta los tests host (gcc nativo, C89 estricto). No toca el vehículo."""
 import pathlib
+import shutil
 import subprocess
 import sys
 import os
@@ -10,6 +11,9 @@ OUT = ROOT / "out" / "host"
 
 TESTS = {
     "test_input": ["tests/host/test_input.c", "src/runtime/input.c"],
+    "test_home": ["tests/host/test_home.c", "src/runtime/modules.c", "src/runtime/menu.c", "src/runtime/lang.c",
+                  "src/runtime/catalog.c", "src/runtime/plugin_ini.c", "src/runtime/requests.c", "src/runtime/camguard.c",
+                  "src/runtime/autoguard.c", "src/runtime/focus.c"],
     "test_requests": ["tests/host/test_requests.c", "src/runtime/requests.c"],
     "test_logquota": ["tests/host/test_logquota.c", "src/runtime/logquota.c"],
     "test_focus": ["tests/host/test_focus.c", "src/runtime/focus.c"],
@@ -44,6 +48,8 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     rc = 0
     for name, srcs in TESTS.items():
+        if name == "test_home" and os.name == "nt":
+            continue  # pipes and signals of a POSIX system
         exe = OUT / (name + ".exe")
         extra = ["-std=gnu99"] if name in ("test_gfx_qnx", "test_gfx_swap", "test_gfx_sdk") else []
         if name == "test_routes":
@@ -58,6 +64,12 @@ def main() -> int:
         if name in ("cfwdiagd", "diagc_tool"):
             extra = ["-std=gnu99", "-DSTALL_MS=1500u"]
             libs = ["-lws2_32", "-static"] if os.name == "nt" else ["-lpthread"]
+        if name == "test_home":  # the real runtime, with the HMI and the apps played by the test
+            shutil.rmtree(OUT / "home", ignore_errors=True)
+            (OUT / "home").mkdir()
+            extra = ["-std=gnu99", "-Wno-pedantic", "-Wno-missing-field-initializers", "-DCF_ROUTES",
+                     f'-DCF_ROOT="{(OUT / "home").as_posix()}"', "-I", str(ROOT / "tests/host/qnx")]
+            libs = ["-ldl", "-lpthread"]
         if name == "test_autoguard":
             extra = ["-std=gnu99"]
         if name == "test_notice":
@@ -106,7 +118,7 @@ def main() -> int:
     lvgl_only=[str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else [str(lib/'libcicfw-lvgl8.so.1'),'-lm']
     shim=['-I'+str(ROOT/'tests/host/windows')] if os.name=='nt' else []  # MinGW has no sys/statvfs.h
     if subprocess.call([*flags,*shim,'-I'+str(ROOT/'src'),*[str(ROOT/s) for s in ('tests/host/test_manager.c',
-                        'src/app/manager.c','src/app/font16.c','src/app/letters.c','src/runtime/lang.c')],*lvgl_only,'-o',str(manager)]) != 0:
+                        'src/app/manager.c','src/app/font16.c','src/app/letters.c', 'src/app/icons.c','src/runtime/lang.c')],*lvgl_only,'-o',str(manager)]) != 0:
         rc=1
     elif subprocess.call([str(manager)],env=env) != 0:rc=1
     mismatch=OUT/('test_ui_contract.exe' if os.name=='nt' else 'test_ui_contract')

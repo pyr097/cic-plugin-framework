@@ -36,7 +36,10 @@ static void check(lv_obj_t *o)
         lv_font_glyph_dsc_t g;
         uint32_t at;
         lv_txt_get_size(&size, s, f, lv_obj_get_style_text_letter_space(o, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (size.x > lv_obj_get_width(o)) { printf("FAIL clipped at %d px: %s\n", width, s); ++bad; }
+        if (lv_label_get_long_mode(o) == LV_LABEL_LONG_WRAP) { /* as many lines as it needs, inside its panel */
+            if (lv_obj_get_y(o) + lv_obj_get_height(o) > lv_obj_get_height(lv_obj_get_parent(o)))
+                { printf("FAIL too long at %d px: %s\n", width, s); ++bad; }
+        } else if (size.x > lv_obj_get_width(o)) { printf("FAIL clipped at %d px: %s\n", width, s); ++bad; }
         for (at = 0; s[at];) {
             unsigned c = _lv_txt_encoded_next(s, &at);
             if (!lv_font_get_glyph_dsc(f, &g, c, 0)) { printf("FAIL no letter U+%04X: %s\n", c, s); ++bad; }
@@ -78,31 +81,26 @@ static void item(unsigned kind, unsigned flags, const char *id, const char *name
     cf_manager_item(&m);
 }
 
-static void list(unsigned state, unsigned lang)
+static void end(unsigned state, unsigned lang)
 {
     CfAppMsg m;
-    item(1, 0, "e90-n57-monitor", "Live Monitor", "0.9.1", "0.9.2");
-    item(1, 2, "diag", "BMW Diagnostics", "1.0.0", 0);
-    item(1, 0, "alerts", "BMW Alerts", "1.0.0", 0);
-    item(1, 0, "xdrive", "xDrive", "1.0.0", 0);
-    item(2, 0, "trip", "Trip Log", "0.3.0", 0);
     memset(&m, 0, sizeof m);
-    m.c = state | lang << 8 | lang << 12;
+    m.c = state | lang << 8 | lang << 12 | 1u << 16;
     cf_manager_item(&m);
 }
 
-/* The same with "Live Monitor" and "Trip Log" as given (0: not installed), and without "BMW Diagnostics" if asked. */
-static void after(unsigned state, unsigned lang, const char *live, const char *trip, int diag)
+enum { MONITOR = 1, TOOLS = 2, XDRIVE = 4, OTHER = 8, ON_USB = 16, NEWER = 32, UPDATED = 64 };
+static void list(unsigned state, unsigned lang, unsigned what)
 {
-    CfAppMsg m;
-    item(1, 0, "e90-n57-monitor", "Live Monitor", live, 0);
-    if (diag) item(1, 2, "diag", "BMW Diagnostics", "1.0.0", 0);
-    item(1, 0, "alerts", "BMW Alerts", "1.0.0", 0);
-    item(1, 0, "xdrive", "xDrive", "1.0.0", 0);
-    if (trip) item(1, 0, "trip", "Trip Log", trip, 0);
-    memset(&m, 0, sizeof m);
-    m.c = state | lang << 8 | lang << 12;
-    cf_manager_item(&m);
+    if (what & MONITOR) item(1, 16 | 32, "n57-monitor", "Live Monitor", what & UPDATED ? "0.9.8" : "0.9.7.11", what & NEWER ? "0.9.8" : 0);
+    if (what & TOOLS) {
+        item(1, 16 | 8, "n57-diagnostics", "Diagnostics", "0.9.7.11", 0);
+        item(1, 16 | 64, "n57-service", "Service", "0.9.7.11", 0);
+    }
+    if (what & XDRIVE) item(1, 16 | 8 | 32, "cic-xdrive", "xDrive", "0.8.7.3", 0);
+    if (what & OTHER) item(1, 4 | 16, "trip", "Trip Log", "0.3.0", 0);
+    if (what & ON_USB) item(2, 0, "trip", "Trip Log", "0.3.0", 0);
+    end(state, lang);
 }
 
 static int shows(lv_obj_t *o, const char *text)
@@ -144,127 +142,112 @@ int main(int argc, char **argv)
         a->visible(1);
         assert(sent == 0);
         for (lang = CF_LANG_EN; lang < CF_LANGS; ++lang) {
-            list(0, lang);
-            shot("installed", lang);
+            const unsigned all = MONITOR | TOOLS;
+            /* Only what is there has a box. Without plugins: Plugins and Settings. */
+            list(0, lang, 0); shot("home-empty", lang);
+            assert(!shows(lv_scr_act(), "Live Monitor") && !shows(lv_scr_act(), "xDrive"));
+            list(0, lang, MONITOR); shot("home-one", lang);
+            list(0, lang, all); shot("home", lang);
+            assert(shows(lv_scr_act(), "Live Monitor") && !shows(lv_scr_act(), "xDrive"));
+            list(0, lang, all | XDRIVE | OTHER); shot("home-xdrive", lang);
+            assert(shows(lv_scr_act(), "xDrive") && !shows(lv_scr_act(), "Trip Log"));
+            /* A press opens; the window goes when the app has come over it, or tells that it did not. */
+            for (i = 0; i < 9; ++i) press(a, CICFW_KEY_CCW);
+            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_PUSH);
+            assert(sent == 1 && !strcmp(sent_id, "n57-diagnostics"));
+            shot("opening", lang);
+            list(32, lang, all | XDRIVE); assert(!WINDOW_OK);
+            a->visible(0); a->visible(1);
+            assert(sent == 0 && !WINDOW_OK && shows(lv_scr_act(), "xDrive"));
+            press(a, CICFW_KEY_DOWN); press(a, CICFW_KEY_LEFT); press(a, CICFW_KEY_PUSH);
+            assert(sent == 1 && !strcmp(sent_id, "cic-xdrive"));
+            list(32, lang, all | XDRIVE); list(64, lang, all | XDRIVE); assert(WINDOW_OK);
+            shot("not-opened", lang);
+            press(a, CICFW_KEY_PUSH); assert(!WINDOW_OK);
+            /* Plugins: the list, then the buttons of one. */
+            press(a, CICFW_KEY_RIGHT); press(a, CICFW_KEY_PUSH);
+            list(0, lang, all | ON_USB | NEWER);
+            shot("plugins", lang);
+            press(a, CICFW_KEY_PUSH); press(a, CICFW_KEY_CW);
+            shot("plugin-update", lang);
             press(a, CICFW_KEY_PUSH);
-            press(a, CICFW_KEY_CW);
-            shot("detail", lang);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 2 && !strcmp(sent_id, "e90-n57-monitor"));
+            assert(sent == 2 && !strcmp(sent_id, "n57-monitor"));
             /* The window: nothing else can be chosen until it has ended, and a list from before it began ends nothing. */
             shot("window-update", lang);
-            list(0, lang); assert(!WINDOW_OK);
-            list(1, lang); for (i = 0; i < 30; ++i) a->tick(20);
+            list(0, lang, all | NEWER); assert(!WINDOW_OK);
+            list(1, lang, all | NEWER); for (i = 0; i < 30; ++i) a->tick(20);
             sent = 99;
             press(a, CICFW_KEY_PUSH); press(a, CICFW_KEY_RIGHT); press(a, CICFW_KEY_CW);
             assert(sent == 99 && !WINDOW_OK);
-            press(a, CICFW_KEY_BACK); assert(sent == 100); /* leaves the manager; it goes on */
-            after(2, lang, "0.9.2", 0, 1); assert(WINDOW_OK);
+            press(a, CICFW_KEY_BACK); assert(sent == 100); /* leaves; it goes on */
+            list(2, lang, all | UPDATED); assert(WINDOW_OK);
             shot("window-updated", lang);
             press(a, CICFW_KEY_CW); assert(WINDOW_OK);
             press(a, CICFW_KEY_PUSH); assert(!WINDOW_OK);
-            list(0, lang);
-            press(a, CICFW_KEY_CW);
+            /* open from here too; enable, autostart, remove */
+            list(0, lang, all);
+            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_PUSH); press(a, CICFW_KEY_PUSH);
+            assert(sent == 1 && !strcmp(sent_id, "n57-diagnostics"));
+            a->visible(1);
+            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_PUSH); assert(sent == 10);
+            press(a, CICFW_KEY_CW); shot("plugin-autostart", lang); press(a, CICFW_KEY_PUSH); assert(sent == 9);
+            press(a, CICFW_KEY_CW); sent = 0; press(a, CICFW_KEY_PUSH); assert(!sent); /* the first press only asks */
+            shot("plugin-remove", lang);
             press(a, CICFW_KEY_PUSH);
-            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_CW);
-            sent = 0;
-            press(a, CICFW_KEY_PUSH);
-            assert(!sent); /* the first press only asks */
-            shot("remove", lang);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 3 && !strcmp(sent_id, "diag"));
-            list(1, lang);
-            shot("window-remove", lang);
-            after(0, lang, "0.9.2", 0, 0); assert(WINDOW_OK);
+            assert(sent == 3 && !strcmp(sent_id, "n57-diagnostics"));
+            list(1, lang, all); shot("window-remove", lang);
+            list(0, lang, MONITOR); assert(WINDOW_OK);
             shot("window-removed", lang);
             press(a, CICFW_KEY_BACK); assert(!WINDOW_OK);
-            list(1, lang);
-            press(a, CICFW_KEY_RIGHT);
-            shot("usb", lang);
-            press(a, CICFW_KEY_PUSH);
-            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_CW);
-            shot("install", lang);
-            sent = 0;
-            press(a, CICFW_KEY_PUSH);
-            assert(!sent); /* busy */
-            list(0, lang);
-            press(a, CICFW_KEY_PUSH);
+            /* from the stick: refused while busy, and it says so when nothing was begun */
+            list(1, lang, MONITOR | ON_USB);
+            press(a, CICFW_KEY_CW); shot("plugin-new", lang); press(a, CICFW_KEY_PUSH);
+            sent = 0; press(a, CICFW_KEY_PUSH); assert(!sent);
+            list(0, lang, MONITOR | ON_USB); press(a, CICFW_KEY_PUSH);
             assert(sent == 2 && !strcmp(sent_id, "trip"));
             shot("window-install", lang);
-            list(1, lang);
-            if (lang & 1) { after(0, lang, "0.9.1", "0.3.0", 1); shot("window-installed", lang); }
-            else { list(0, lang); shot("window-failed", lang); }
-            assert(WINDOW_OK);
-            press(a, CICFW_KEY_PUSH);
-            list(0, lang);
-            /* never begun: it says so after a few seconds */
-            press(a, CICFW_KEY_PUSH); press(a, CICFW_KEY_CW); press(a, CICFW_KEY_PUSH);
             for (i = 0; i < 290; ++i) a->tick(20);
-            list(0, lang); assert(!WINDOW_OK);
+            list(0, lang, MONITOR | ON_USB); assert(!WINDOW_OK);
             for (i = 0; i < 20; ++i) a->tick(20);
-            list(0, lang); assert(WINDOW_OK);
+            list(0, lang, MONITOR | ON_USB); assert(WINDOW_OK);
+            shot("window-failed", lang);
             press(a, CICFW_KEY_PUSH);
-            /* the page of an app: enable, autostart and status */
-            press(a, CICFW_KEY_LEFT);
-            item(1, 16 | 8 | 32, "e90-n57-monitor", "Live Monitor", "0.9.1", 0);
-            item(1, 16 | 64, "diag", "BMW Diagnostics", "1.0.0", 0);
-            item(1, 4 | 16, "xdrive", "xDrive", "1.0.0", 0);
-            { CfAppMsg m; memset(&m, 0, sizeof m); m.c = lang << 8 | lang << 12; cf_manager_item(&m); }
-            shot("flags", lang);
-            press(a, CICFW_KEY_PUSH);
-            for (i = 0; i < 10; ++i) press(a, CICFW_KEY_CW);
-            shot("app", lang);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 9);
-            press(a, CICFW_KEY_CCW);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 10);
+            list(0, lang, MONITOR | OTHER | TOOLS);
+            for (i = 0; i < 9; ++i) press(a, CICFW_KEY_CW);
+            shot("plugin-off", lang);
             press(a, CICFW_KEY_BACK);
-            press(a, CICFW_KEY_CW); press(a, CICFW_KEY_CW);
+            /* Settings */
+            press(a, CICFW_KEY_RIGHT); shot("home-settings", lang); press(a, CICFW_KEY_PUSH); shot("settings", lang);
+            press(a, CICFW_KEY_PUSH); assert(sent == 7);
+            press(a, CICFW_KEY_CW); shot("settings-menus", lang); press(a, CICFW_KEY_PUSH); assert(sent == 11);
+            list(128, lang, all); shot("settings-no-menus", lang);
+            press(a, CICFW_KEY_CW); shot("settings-logging", lang); press(a, CICFW_KEY_PUSH); assert(sent == 6);
+            press(a, CICFW_KEY_CW); shot("settings-logs", lang); press(a, CICFW_KEY_PUSH); assert(sent == 8);
+            list(8, lang, all); assert(!WINDOW_OK); /* of the copy before */
+            list(1, lang, all); shot("window-logs", lang);
+            list(8, lang, all); assert(WINDOW_OK); shot("window-copied", lang);
             press(a, CICFW_KEY_PUSH);
-            shot("disabled", lang);
+            list(2 | 4 | 16, lang, all);
+            press(a, CICFW_KEY_CW); shot("settings-restart", lang);
+            sent = 0; press(a, CICFW_KEY_PUSH); assert(!sent);
+            shot("settings-restart-ask", lang);
+            press(a, CICFW_KEY_PUSH); assert(sent == 4);
+            press(a, CICFW_KEY_CW); shot("about", lang);
             press(a, CICFW_KEY_BACK);
-            press(a, CICFW_KEY_RIGHT); press(a, CICFW_KEY_RIGHT);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 6);
-            press(a, CICFW_KEY_CW);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 7);
-            press(a, CICFW_KEY_CW);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 8);
-            list(8, lang); assert(!WINDOW_OK); /* of the copy before */
-            list(1, lang);
-            shot("window-logs", lang);
-            list(8, lang); assert(WINDOW_OK);
-            shot("window-copied", lang);
-            press(a, CICFW_KEY_PUSH);
-            shot("copied", lang);
-            press(a, CICFW_KEY_CW);
-            press(a, CICFW_KEY_PUSH);
-            shot("info", lang);
-            press(a, CICFW_KEY_BACK);
-            list(2 | 4 | 16, lang);
-            shot("settings", lang);
-            press(a, CICFW_KEY_CW);
-            sent = 0;
-            press(a, CICFW_KEY_PUSH);
-            assert(!sent);
-            shot("restart", lang);
-            press(a, CICFW_KEY_PUSH);
-            assert(sent == 4);
-            press(a, CICFW_KEY_RIGHT);
+            for (i = 0; i < 9; ++i) press(a, CICFW_KEY_CCW);
         }
         {
-            CfAppMsg m;
             char name[16];
-            for (i = 0; i < 14; ++i) { snprintf(name, sizeof name, "App %u", i + 1); item(1, 0, name, name, "1.0", 0); }
-            memset(&m, 0, sizeof m); m.c = 1u << 8; cf_manager_item(&m);
+            list(0, 1, MONITOR | TOOLS);
+            for (i = 0; i < 3; ++i) press(a, CICFW_KEY_CW);
+            press(a, CICFW_KEY_PUSH);
+            for (i = 0; i < 14; ++i) { snprintf(name, sizeof name, "app-%u", i + 1); item(1, 0, name, name, "1.0", 0); }
+            end(0, 1);
             for (i = 0; i < 20; ++i) press(a, CICFW_KEY_CW);
             shot("many", 1);
-            press(a, CICFW_KEY_RIGHT);
-            shot("empty", 1);
-            press(a, CICFW_KEY_LEFT);
+            end(0, 1);
+            shot("none", 1);
+            press(a, CICFW_KEY_BACK);
         }
         press(a, CICFW_KEY_BACK);
         assert(sent == 100);

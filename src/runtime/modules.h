@@ -9,7 +9,7 @@
 #include "cicfw/module.h"
 #include "runtime/menu.h"
 
-#define CF_MOD_MAX 8
+#define CF_MOD_MAX 16
 
 /* Errores de cf_mod_open. */
 #define CF_MOD_ERR_FULL  -1 /* sin hueco */

@@ -3,6 +3,7 @@
 # process; never runs on the HMI thread. One operation at a time (pkg.lock).
 #   sh pkg.sh install <src-dir> <id> <version>
 #   sh pkg.sh remove <id>
+#   sh pkg.sh menus on|off
 # id and version are validated by the runtime ([a-z0-9-] / [A-Za-z0-9._-]).
 PATH=/bin:/usr/bin:/mnt/EFS_RO/bin:/mnt/EFS_RO/opt/bin:/opt/bin:$PATH
 case "$0" in */*) root=${0%/*} ;; *) root=. ;; esac
@@ -117,6 +118,14 @@ remove)
     rm -rf "$apps/$id" || fail remove
     rm -f "$root/auto/$id" "$root/off/$id"   # what the user set for it
     result="ok remove $id"
+    ;;
+menus)
+    # Entries of the apps in the BMW menus: on or off. sync_slots does the rest.
+    id=-
+    if [ "$2" = off ]; then : > "$root/menus.off" || fail write
+    else rm -f "$root/menus.off" || fail remove
+    fi
+    result="ok menus"
     ;;
 logs)
     # Copies the log files to <usb>/CFW_LOGS. Nothing on the CIC changes.

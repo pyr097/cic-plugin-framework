@@ -33,7 +33,7 @@ static void needs_text(char *dst, unsigned v, unsigned lang)
 
 int cf_menu_needs_fw(const CfMenu *m, int i)
 {
-    return i >= 0 && i < m->ninstalled && m->installed[i].p.min_framework > m->framework_abi;
+    return i >= 0 && i < m->ninstalled && !cf_fw_enough(m->installed[i].p.min_framework, m->framework_abi);
 }
 
 static int usb_state(const CfMenu *m, int u)

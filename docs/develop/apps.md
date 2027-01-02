@@ -21,6 +21,15 @@ The user can turn **Start with the CIC** on or off for an app, whatever `autosta
 An app started by CFW, at boot or after a failure, receives `CFW_HMI_BOOT` and must not ask for the screen. When the user opens
 the entry of an app that already runs, it receives `CFW_HMI_OPENED`.
 
+An app opened from a box of CFW gets its full screen at once: `visible(1)` may come before the app has asked for it. Its first page has to be ready then. When it
+closes the full screen, the boxes come back. Apps with BMW lists only show their list instead, and the boxes return when it closes.
+
+Two keys of `plugin.ini` are for apps that belong together:
+
+- `with=<id>`: the app starts in the background, with `CFW_HMI_BOOT`, when the user opens that other app, and with the CIC when that one does, unless the user chose
+  otherwise for it. It needs `CFW_APP_BACKGROUND`.
+- `data=<id>`: `CFW_DATA` is the folder of that other app. Let only one of them write each file.
+
 ## Messages
 
 Two pipes carry fixed 512-byte records, small enough to be written whole. Writes from HmiMain never block: when the pipe

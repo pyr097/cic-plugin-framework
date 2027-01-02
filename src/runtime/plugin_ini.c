@@ -50,6 +50,11 @@ int cf_id_valid(const char *s)
     return 1;
 }
 
+int cf_fw_enough(unsigned min_framework, unsigned framework_abi)
+{
+    return min_framework < 100u ? min_framework <= framework_abi : min_framework - 100u <= CF_FORK_LEVEL;
+}
+
 static int version_valid(const char *s)
 {
     unsigned i, n = slen(s);
@@ -97,6 +102,7 @@ int cf_ini_parse(const char *buf, unsigned len, CfPlugin *out)
     p.id[0] = p.name[0] = p.version[0] = p.entry[0] = 0;
     p.type = CF_TYPE_EXEC;
     p.min_framework = 0;
+    p.with[0] = 0;
     p.autostart = 0;
     exec[0] = lib[0] = 0;
     type[0] = 0;
@@ -149,7 +155,9 @@ int cf_ini_parse(const char *buf, unsigned len, CfPlugin *out)
             has_exec = put(exec, sizeof exec, buf + vs, ve - vs) ? 1 : -1;
         else if (seq(buf + ks, ke - ks, "lib"))
             has_lib = put(lib, sizeof lib, buf + vs, ve - vs) ? 1 : -1;
-        else if (seq(buf + ks, ke - ks, "type")) {
+        else if (seq(buf + ks, ke - ks, "with")) {
+            if (!put(p.with, sizeof p.with, buf + vs, ve - vs) || !cf_id_valid(p.with)) p.with[0] = 0;
+        } else if (seq(buf + ks, ke - ks, "type")) {
             if (!put(type, sizeof type, buf + vs, ve - vs))
                 return CF_INI_BAD_TYPE;
         } else if (seq(buf + ks, ke - ks, "autostart")) {

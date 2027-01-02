@@ -71,6 +71,13 @@ int cicfw_diagc_hold(CicFwDiagClient *c, unsigned ms, CicFwDiagReply *out);
 int cicfw_diagc_query(CicFwDiagClient *c, unsigned target, const CicFwDiagStep *steps, unsigned count,
                       unsigned max_age_ms, unsigned timeout_ms, CicFwDiagReply *out);
 
+/* 0.12.7 Release 5. One service function: a request of cicfw_diag_service_allowed(). Sent once, never again by itself, never
+ * answered from a stored value, and the stored answers of every ECU are dropped after it. Results as above; after 2 or -1
+ * it is not known whether the ECU did it: read its values again. The caller checks that the car stands, the ignition is on
+ * and the engine off, and asks the user first. */
+int cicfw_diagc_service(CicFwDiagClient *c, unsigned target, const unsigned char *req, unsigned size,
+                        unsigned timeout_ms, CicFwDiagReply *out);
+
 /* Identification (1A 80 or 22 F1 50) of every ECU at once: target is a functional address, EF (KWP) or DF
  * (UDS). Ends when idle_ms pass without another reply, or response_ms without any.
  * Returns the number of replies, 0 = silence, -1 as above (without the reason). */

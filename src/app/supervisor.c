@@ -685,7 +685,25 @@ unsigned cf_app_state(int slot)
     unsigned r;
     if (!s) return 0;
     pthread_mutex_lock(&s->lock);
-    r = (s->running ? CF_APP_RUNNING : 0u) | (s->crashed ? CF_APP_CRASHED : 0u);
+    r = (s->running ? CF_APP_RUNNING : 0u) | (s->crashed ? CF_APP_CRASHED : 0u) | (s->ready ? CF_APP_ANSWERS : 0u);
+    pthread_mutex_unlock(&s->lock);
+    return r;
+}
+
+int cf_app_show(int slot)
+{
+    State *s = slot >= 0 && slot < CF_MOD_MAX ? g_state[slot] : 0;
+    int r = 0;
+    if (!s) return -1;
+    pthread_mutex_lock(&s->lock);
+    if (!s->ready) {
+        if (!s->running) s->launch = 1; /* closed or failed: m_init starts it the first time */
+        s->want_full = 1;
+        s->status[0] = 0;
+    } else if (!(s->flags & CF_APP_HAS_SCREEN)) r = -1;
+    else if (s->rows.n) push(s, CF_APP_HMI, CF_APP_OPENED, 0, 0);
+    else r = 1;
+    s->boot = 0;
     pthread_mutex_unlock(&s->lock);
     return r;
 }

@@ -28,6 +28,8 @@ lib=module.so         ; type=native: library relative to the plugin folder
 min_framework=1       ; optional. Minimum framework ABI (integer)
 autostart=1           ; optional, native and app only. Load at power-on (default 0)
 menu=VehicleInformation ; optional. BMW section of the app's own entry (see below)
+with=other-app        ; optional, app only. Start in the background together with that app
+data=other-app        ; optional, app only. Use the data folder of that app instead of an own one
 ```
 
 `menu` values: `Multimedia` (default, also for empty or `Apps`), `VehicleInformation`, `Settings`,
@@ -44,6 +46,8 @@ paths, `..` and duplicates are rejected.
 - `min_framework` is a minimum: `min_framework=1` keeps working on runtime 2, 3, 4. If it is higher than the
   runtime's ABI the plugin is not offered from the USB, and when already installed it shows
   `Name (requiere CFW N)`, is not opened or autostarted, and the label asks to update CFW.
+- From `101` on the number means what this fork adds to the original: `min_framework=101` needs 0.12.7 Release 5 or later of the fork
+  (`with=`, `data=`, `cfw_car_service`). The original CFW refuses such an app.
 - Raise the framework ABI only for compatible additions. Updating CFW with the installer never touches `apps/`.
 - An incompatible change to the native contract needs a new `CICFW_MODULE_ABI_MAJOR`: old natives stay in the list
   and say `requiere actualizar la app` when opened. `exec` plugins do not depend on that ABI.

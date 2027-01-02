@@ -4,6 +4,25 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.12.7 Release 5
+
+Changes since 0.12.7 Release 4.
+
+- **CFW opens with boxes.** `Settings > CFW` shows one box for each app it knows (Live Monitor, Diagnostics, Service, xDrive) as far as it is installed, and
+  always **Plugins** and **Settings**. A box opens its app on the whole screen, and BACK from the app returns to the boxes. Any other app opens from its page
+  in **Plugins**, which has an **Open** button now. BACK from the boxes shows the CFW menu as before, and BACK again the CIC settings.
+- **Plugins and Settings have a list on the left and a panel on the right** instead of tabs. What was there before is still there.
+- **Plugins in the BMW menus: on / off.** Off hides the entries of the apps in the BMW menus, so they open from CFW only. CFW keeps its own entry.
+- The BMW list with `cicfw-classic` on the stick is the same as before.
+- **Apps that belong together** (`plugin.ini`): `with=<id>` starts an app in the background when that other app opens or starts with the CIC, and
+  `data=<id>` lets it use the data folder of that other app.
+- **Service functions.** An app may ask for a fixed list of writes: service items, a new battery, and the resets and learning functions of engine, gearbox and
+  transfer case. New in `app.h`: `cfw_car_service`; in `diagc.h`: `cicfw_diagc_service`. `cfwdiagd` checks the exact bytes and the control unit, sends the
+  request once, and refuses every other write as before. The app has to ask the user and check the car first.
+- **`min_framework=101`** asks for what this fork adds in this release. The original CFW refuses such an app and says that it needs a newer CFW.
+
+**Needs this release:** Live Monitor 0.9.7 Release 11 with Diagnostics and Service. **Unchanged:** older apps need no changes.
+
 ## 0.12.7 Release 4
 
 Changes since 0.12.7 Release 3.

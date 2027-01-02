@@ -70,8 +70,13 @@ static int connect_service(CicFwDiagClient *c)
     return -1;
 }
 
+static int readable(const unsigned char *r, unsigned size)
+{
+    return cicfw_diag_allowed(r, size) || cicfw_diag_clear_allowed(r, size);
+}
+
 static int build(unsigned char *b, unsigned target, const CicFwDiagStep *steps, unsigned count,
-                 unsigned max_age, unsigned timeout, int background)
+                 unsigned max_age, unsigned timeout, int background, int service)
 {
     unsigned i, n = CF_WIRE_REQ_HEAD;
     if ((!steps && count) || count > CICFW_DIAGC_STEPS || target > 0xffu) return -1;
@@ -79,13 +84,13 @@ static int build(unsigned char *b, unsigned target, const CicFwDiagStep *steps, 
         const unsigned char *r = steps[i].bytes;
         unsigned size = steps[i].size;
         if (!r || !size || size > CICFW_DIAGC_STEP_MAX ||
-            !(cicfw_diag_allowed(r, size) || cicfw_diag_clear_allowed(r, size))) return -1;
+            !(service ? cicfw_diag_service_allowed(target, r, size) : readable(r, size))) return -1;
         b[n++] = (unsigned char)size;
         memcpy(b + n, r, size);
         n += size;
     }
     cf_put16(b, n);
-    b[2] = 'C'; b[3] = 'Q'; b[4] = 1;
+    b[2] = 'C'; b[3] = service ? 'S' : 'Q'; b[4] = 1;
     b[5] = (unsigned char)target;
     b[6] = (unsigned char)count;
     cf_put32(b + 7, max_age);
@@ -111,10 +116,10 @@ static int trade(CicFwDiagClient *c, const unsigned char *req, unsigned size, un
 }
 
 static int ask(CicFwDiagClient *c, unsigned target, const CicFwDiagStep *steps, unsigned count,
-               unsigned max_age_ms, unsigned timeout_ms, CicFwDiagReply *out)
+               unsigned max_age_ms, unsigned timeout_ms, int service, CicFwDiagReply *out)
 {
     unsigned char req[CF_WIRE_REQ_MAX], b[CF_WIRE_REP_MAX];
-    int n = build(req, target, steps, count, max_age_ms, timeout_ms, c->background != 0);
+    int n = build(req, target, steps, count, max_age_ms, timeout_ms, !service && c->background != 0, service);
     memset(out, 0, sizeof *out);
     if (n < 0 || (n = trade(c, req, (unsigned)n, 'R', b, sizeof b)) < 0) return -1;
     out->nrc = b[6];
@@ -128,18 +133,29 @@ static int ask(CicFwDiagClient *c, unsigned target, const CicFwDiagStep *steps, 
 int cicfw_diagc_query(CicFwDiagClient *c, unsigned target, const CicFwDiagStep *steps, unsigned count,
                       unsigned max_age_ms, unsigned timeout_ms, CicFwDiagReply *out)
 {
-    if (count) return ask(c, target, steps, count, max_age_ms, timeout_ms, out);
+    if (count) return ask(c, target, steps, count, max_age_ms, timeout_ms, 0, out);
     memset(out, 0, sizeof *out);
     return -1;
 }
 
-int cicfw_diagc_ready(CicFwDiagClient *c, CicFwDiagReply *out) { return ask(c, 0, 0, 0, 0, 1000u, out); }
+int cicfw_diagc_ready(CicFwDiagClient *c, CicFwDiagReply *out) { return ask(c, 0, 0, 0, 0, 1000u, 0, out); }
+
+int cicfw_diagc_service(CicFwDiagClient *c, unsigned target, const unsigned char *req, unsigned size,
+                        unsigned timeout_ms, CicFwDiagReply *out)
+{
+    CicFwDiagStep step;
+    step.bytes = req;
+    step.size = size;
+    /* A connection left from an earlier call may be dead, and then trade() sends again: never this. */
+    cicfw_diagc_close(c);
+    return ask(c, target, &step, 1, 0, timeout_ms, 1, out);
+}
 
 int cicfw_diagc_hold(CicFwDiagClient *c, unsigned ms, CicFwDiagReply *out)
 {
     unsigned char req[CF_WIRE_REQ_MAX], b[CF_WIRE_REP_MAX];
     const char *path = c->path;
-    int n = build(req, 0, 0, 0, ms, 0, 0);
+    int n = build(req, 0, 0, 0, ms, 0, 0, 0);
     memset(out, 0, sizeof *out);
     req[3] = 'H';
     c->path = 0;                /* a service that is not running holds nothing */
@@ -162,7 +178,7 @@ int cicfw_diagc_identify_all(CicFwDiagClient *c, unsigned target, const unsigned
     if (!req || !cf_ident(req, size) || !(b = (unsigned char *)malloc(CF_WIRE_ALL_MAX))) return -1;
     step.bytes = req;
     step.size = size;
-    n = build(ask_all, target, &step, 1, idle_ms, response_ms, c->background != 0);
+    n = build(ask_all, target, &step, 1, idle_ms, response_ms, c->background != 0, 0);
     ask_all[3] = 'A';
     if (n < 0 || (n = trade(c, ask_all, (unsigned)n, 'A', b, CF_WIRE_ALL_MAX)) < 0 || b[5]) goto end;
     for (i = 0; i < b[6] && count < max; ++i, ++count) {

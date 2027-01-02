@@ -4,45 +4,57 @@ CFW adds one entry to the CIC settings and one entry per installed app in the BM
 
 | Entry | Where | What it shows |
 |---|---|---|
-| **CFW** | Settings | the app manager: install and manage apps, logging, language, logs, information, restart |
+| **CFW** | Settings | the boxes of its apps, and everything about CFW: install and manage apps, language, logs, restart |
 | **One per app** (up to sixteen) | the section the app asks for: Multimedia, Vehicle information, Navigation, Radio, Phone, ... | the app itself |
 
 ## Settings > CFW
 
-Choosing **CFW** opens the [app manager](#app-manager) straight away. BACK from the manager shows the CFW menu below, and BACK
-again returns to the CIC settings.
+Choosing **CFW** opens its own screen with [boxes](#the-boxes). BACK from it shows the short CFW menu below, and BACK
+again returns to the CIC settings. With a file `cicfw-classic` on the USB stick, this menu opens instead of the boxes:
 
 | Screen | Rows | On press |
 |---|---|---|
-| CFW | `Install and manage apps`, `Logging: On/Off`, `Language: ...`, `Restart CIC (apply changes)` when a change needs it (see [below](#when-a-restart-is-needed)) | open the manager; toggle logging; next language; restart (asks for a second press) |
-| Manager | full screen, see [below](#app-manager) | |
+| CFW | `Install and manage apps`, `Logging: On/Off`, `Language: ...`, `Restart CIC (apply changes)` when a change needs it (see [below](#when-a-restart-is-needed)) | open the list; toggle logging; next language; restart (asks for a second press) |
 | Manage (BMW list) | `+ Name` for each app on the USB that is not installed, then the installed apps (a dot when the USB carries a different version), `« Back` | `+`: install; installed app: Options |
 | Options | `Open <name>`, `Update to <version>` (only with a different version on the USB), `Remove <name>`, `« Back` | open, update, remove, back |
 
-### App manager
+### The boxes
 
-| Tab | What it shows | On press |
-|---|---|---|
-| Installed | the installed apps with their version, and the version on the USB when it is another one | opens the page of the app |
-| USB | the apps on the USB that are not installed | opens the page of the app, with Install |
-| Settings | logging, language, copy logs to USB, information, restart | toggle; next language; copy; show; restart (asks for a second press) |
+![CFW with all its boxes](../images/home.png)
 
-The page of an installed app shows its version, the version on the USB when it is another one, and whether it is running, and has:
-
-| Button or row | What it does |
+| Box | What it opens |
 |---|---|
-| Update | installs the version on the USB. It reads Up to date when there is no other one |
+| Live Monitor, Diagnostics, Service, xDrive | the app, on the whole screen. Each box is there only while its app is installed and turned on. BACK from the app returns to the boxes |
+| Plugins | every installed app and the new ones on the USB stick |
+| Settings | the settings of CFW |
+
+Turn to move, press to open, BACK to leave.
+
+### Plugins
+
+The apps are on the left, and the page of the chosen one is on the right: its version, the version on the USB stick when it is another one, and whether it is
+running. Press to reach its buttons:
+
+| Button | What it does |
+|---|---|
+| Open | opens the app. For apps without a box of their own this is the way from CFW |
+| Install / Update | takes the version on the USB stick |
+| Turn off / Turn on | an app that is turned off stays installed but does not open or start |
+| Autostart: on / off | the app starts in the background with the car. Only for apps that can. Diagnostics follows Live Monitor until it is changed |
 | Remove | asks for a second press |
-| App: Enabled / Disabled | a disabled app stays installed but does not open or start |
-| Start with the CIC: on / off | the app starts in the background with the car. Only for apps that can, and not while disabled |
 
-**Copy logs to USB** puts the logs in `CFW_LOGS` on the stick. **Information** shows the version of CFW, the free space, how many apps are
-installed and running, and the ones that closed because of an error.
+### Settings
 
-The manager has no Open button: apps open from their own BMW menu entry. The BMW list has one.
+| Row | What it does |
+|---|---|
+| Language | the next language |
+| Plugins in the BMW menus | off hides the entries of the apps in the BMW menus: they open from CFW only. CFW keeps its entry |
+| Logging | on or off |
+| Copy logs to USB | puts the logs in `CFW_LOGS` on the stick |
+| Restart CIC | asks for a second press. It says when a change is waiting for it |
+| About CFW | the version, the free space, how many apps are installed and running, and the ones that closed because of an error |
 
-Turn to move, press to choose, move left or right to change tab, BACK to go up or leave. To use the BMW list instead, keep a USB
-stick with an empty file `cicfw-classic` in its root inserted.
+To use the BMW lists instead, keep a USB stick with an empty file `cicfw-classic` in its root inserted.
 
 ### Language
 
@@ -56,7 +68,7 @@ A stick with CFW and apps needs no menu: the [USB installer](install.md#app-upda
 1. Copy the app folder to `plugins/<id>/` on a USB stick (an app release ZIP already has this layout; it can share the stick with
    the CFW package).
 2. Insert the stick and open **Settings > CFW**.
-3. Choose the app in the **USB** tab and press **Install** (BMW list: select `+ Name`). A window with a moving bar stays until it finishes and then says if it worked; press **OK** (BMW list: `Working...`).
+3. Open **Plugins**, choose the app and press **Install** (BMW list: select `+ Name`). A window with a moving bar stays until it finishes and then says if it worked; press **OK** (BMW list: `Working...`).
 4. The app appears in its BMW section a few seconds later. The CIC does not restart.
 
 ### When a restart is needed
@@ -82,12 +94,12 @@ Each installed app gets its own entry in the BMW section named in its `plugin.in
 - The row of a removed app turns grey and disappears the next time the CIC starts.
 
 Entries are refreshed after every install, update or removal. A changed title or section is shown after a restart.
-In the BMW list an app can also be opened from **Options > Open**, even without its own entry.
+**Plugins in the BMW menus: off** in the settings of CFW hides all of them except that of CFW. An app also opens from its box or its page in CFW.
 
 ## Apps that start by themselves
 
 Apps marked `autostart=1` start about 10 seconds after the CIC boots, without opening their menu (for example, a service that
-connects to a phone). **Start with the CIC** on the page of the app changes it.
+connects to a phone). **Autostart** on the page of the app changes it.
 
 If a broken app makes the CIC reboot:
 

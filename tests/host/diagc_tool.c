@@ -1,4 +1,4 @@
-/* Test client: diagc_tool <port> <repeat> <pause-ms> <max-age> <timeout> <ecu-hex> <hex>[+<hex>...] [b|a|o]   b = background, h = hold for <pause-ms>, o = open, a = identify all */
+/* Test client: diagc_tool <port> <repeat> <pause-ms> <max-age> <timeout> <ecu-hex> <hex>[+<hex>...] [b|a|o]   b = background, h = hold for <pause-ms>, o = open, a = identify all, s = service function */
 #include "cicfw/diagc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +38,20 @@ int main(int argc, char **argv)
         printf("rc=%d nrc=%02X\n", rc, r.nrc);
         fflush(stdout);
         nap((unsigned)atoi(argv[3]));
+        cicfw_diagc_close(&c);
+        return 0;
+    }
+    if (argc == 9 && argv[8][0] == 's') { /* service function */
+        int rc;
+        /* a connection that is open already, as in an app that has read before */
+        static const unsigned char vin[] = {0x22, 0xf1, 0x90};
+        CicFwDiagStep read;
+        read.bytes = vin; read.size = 3;
+        if (argv[8][1]) (void)cicfw_diagc_query(&c, 0x12, &read, 1, 5000, 1000, &r);
+        rc = cicfw_diagc_service(&c, (unsigned)strtoul(argv[6], 0, 16), raw[0], st[0].size, (unsigned)atoi(argv[5]), &r);
+        printf("rc=%d nrc=%02X cached=%u data=", rc, r.nrc, r.cached);
+        for (k = 0; rc >= 0 && k < r.size; ++k) printf("%02X", r.bytes[k]);
+        printf("\n");
         cicfw_diagc_close(&c);
         return 0;
     }

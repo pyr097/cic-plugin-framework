@@ -59,6 +59,7 @@ typedef char same_values[CF_APP_SILENCE_MS == CFW_APP_HANG_MS && CF_APP_BACKGROU
 
 static CfwApp app;
 static const char *app_dir, *app_id, *app_name, *self_path;
+static char data_id[32]; /* whose CFW_DATA it uses: its own, or that of data= in plugin.ini */
 static volatile sig_atomic_t stopped;
 static int leaving; /* 1 the user closed the screen, 2 cfw_exit() */
 
@@ -415,6 +416,16 @@ int cfw_car_query(unsigned ecu, const CfwCarStep *steps, unsigned count,
     return answer(cicfw_diagc_query(client, ecu, s, count, max_age_ms, timeout_ms, &r), &r, reply);
 }
 
+int cfw_car_service(unsigned ecu, const CfwCarStep *request, uint32_t timeout_ms, CfwCarReply *reply)
+{
+    CicFwDiagClient *client = car();
+    CicFwDiagReply r;
+    if (!reply) return -1;
+    memset(reply, 0, sizeof *reply);
+    if (!client || !request) return -1;
+    return answer(cicfw_diagc_service(client, ecu, request->bytes, request->size, timeout_ms, &r), &r, reply);
+}
+
 int cfw_car_ready(CfwCarReply *reply)
 {
     CicFwDiagClient *client = car();
@@ -452,7 +463,7 @@ static int file_path(char *out, size_t cap, int where, const char *name, int cre
         snprintf(dir, sizeof dir, "%s", app_dir);
     } else if (where == CFW_DATA) {
         if (create) mkdir(CF_APP_DATA_ROOT, 0755);
-        snprintf(dir, sizeof dir, "%s/%s", CF_APP_DATA_ROOT, app_id);
+        snprintf(dir, sizeof dir, "%s/%s", CF_APP_DATA_ROOT, data_id[0] ? data_id : app_id);
         if (create) mkdir(dir, 0755);
     } else if (where == CFW_USB) {
         for (i = 0; i < sizeof usb / sizeof usb[0]; ++i)
@@ -492,6 +503,27 @@ long cfw_file_read(int where, const char *name, uint32_t offset, void *buffer, u
     }
     close(fd);
     return (long)at;
+}
+
+/* data=<id> in plugin.ini: apps that belong together keep their files in one folder. */
+static void data_folder(void)
+{
+    char ini[2049], *line, *next;
+    long n = cfw_file_read(CFW_ASSET, "plugin.ini", 0, ini, sizeof ini - 1);
+    data_id[0] = 0;
+    if (n <= 0) return;
+    ini[n] = 0;
+    for (line = ini; line; line = next) {
+        size_t k;
+        if ((next = strchr(line, '\n')) != 0) *next++ = 0;
+        if (strncmp(line, "data=", 5)) continue;
+        k = strspn(line + 5, "abcdefghijklmnopqrstuvwxyz0123456789-");
+        if (k && k < sizeof data_id && (!line[5 + k] || line[5 + k] == '\r' || line[5 + k] == ' ')) {
+            memcpy(data_id, line + 5, k);
+            data_id[k] = 0;
+        }
+        return;
+    }
 }
 
 static int write_all(int fd, const char *p, uint32_t size)
@@ -697,6 +729,7 @@ static int screen_setup(void)
 }
 
 static pid_t guardian = -1;
+#define OPEN_TRIES 50u /* x 50 ms */
 
 /* 0 = as asked; otherwise the exit code. */
 static int show(int on)
@@ -707,7 +740,13 @@ static int show(int on)
         if (guardian <= 0 && (guardian = guard_start()) <= 0) { cfw_log("cfw: no screen guard"); return 3; }
         {
             int w = 800, h = 480;
-            if (gfx->open(&overlay, &w, &h)) { overlay = 0; cfw_log("cfw: overlay unavailable"); return 4; }
+            unsigned tries = 0;
+            /* From the boxes of CFW to an app, or back: the other process may still be giving the screen back. */
+            while (gfx->open(&overlay, &w, &h)) {
+                overlay = 0;
+                if (++tries > OPEN_TRIES || stopped) { cfw_log("cfw: overlay unavailable"); return 4; }
+                usleep(50000);
+            }
             if (opened ? w != width || h != height : w <= 0 || h <= 0 || w > 4096 || h > 2160) return 5;
             width = w;
             height = h;
@@ -996,7 +1035,7 @@ int main(int argc, char **argv)
     fcntl(CF_APP_FD_IN, F_SETFD, FD_CLOEXEC);
     fcntl(CF_APP_FD_OUT, F_SETFD, FD_CLOEXEC);
     if (!strcmp(app_dir, "@manager")) { app = *cf_manager_query(); code = 0; }
-    else code = load();
+    else { data_folder(); code = load(); }
     if (code) return code;
     if (app.start && app.start()) { cfw_log("cfw: start failed"); return 7; }
     signal_up(CF_APP_READY, (app.flags & 0xffu) | (app.open ? CF_APP_HAS_SCREEN : 0u), app.data_mask);

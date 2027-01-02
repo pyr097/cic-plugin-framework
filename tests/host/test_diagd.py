@@ -103,8 +103,8 @@ def main():
     exe = [str(OUT / ('cfwdiagd' + EXT)), '-p', str(car.port), '-l', str(port)]
     d = subprocess.Popen(exe)
 
-    def ask(req, repeat=1, pause=0, age=0, timeout=1000, ecu='12', back=False, every=False, ready=False):
-        p = subprocess.run([str(OUT / ('diagc_tool' + EXT)), *map(str, (port, repeat, pause, age, timeout)), ecu, req, *(['b'] if back else ['a'] if every else ['o'] if ready else [])],
+    def ask(req, repeat=1, pause=0, age=0, timeout=1000, ecu='12', back=False, every=False, ready=False, service=''):
+        p = subprocess.run([str(OUT / ('diagc_tool' + EXT)), *map(str, (port, repeat, pause, age, timeout)), ecu, req, *(['b'] if back else ['a'] if every else ['o'] if ready else [service] if service else [])],
                            capture_output=True, text=True, timeout=60)
         return p.stdout.splitlines()
 
@@ -206,6 +206,26 @@ def main():
         ask('22F190', age=5000)
         ask('14FFFFFF')
         check(ask('22F190', age=5000)[0].split()[2] == 'cached=0', 'clear empties the store')
+        # Service functions: once, never stored, and what was stored before is asked again.
+        ask('22F190', age=5000)
+        at = len(car.log)
+        for how in ('s', 'sx'):
+            check(ask('3130001000', service=how)[0].startswith('rc=0 nrc=00 cached=0 data=713000'), 'service function')
+        check([q for _, q in car.log[at:]].count('3130001000') == 2, 'sent once each', car.log[at:])
+        check(ask('22F190', age=5000)[0].split()[2] == 'cached=0', 'a service function empties the store')
+        at = len(car.log)
+        for ecu, req in (('18', '3130001000'), ('12', '31300010'), ('12', '2EF19000'), ('12', '1101')):
+            check(ask(req, ecu=ecu, service='s') == ['rc=-1 nrc=00 cached=0 data='], 'not in the list: ' + req)
+        car.fault = 'lost'
+        check(ask('3103', service='s', timeout=250)[0].startswith('rc=2'), 'a write without an answer')
+        check([q for _, q in car.log[at:]] == ['3103'], 'is not sent again', car.log[at:])
+        check(ask('3130001000') == ['rc=-1 nrc=00 cached=0 data='], 'a service function is not a query')
+        for frame in (b'CQ\x01\x12\x01', b'CS\x01\x12\x02', b'CS\x01\x18\x01'):
+            at = len(car.log)
+            raw = socket.create_connection(('127.0.0.1', port)); raw.settimeout(5)
+            body = frame + bytes(4) + b'\x03\xe8' + b'\x02\x31\x03' * frame[4]
+            raw.sendall(bytes([0, 2 + len(body)]) + body)
+            check(raw.recv(16) == b'' and len(car.log) == at, 'service frame refused', frame); raw.close()
         # An app takes the car for a session of its own: ours closes at once, and comes back when it is done.
         def holder(nap, ms):
             h = subprocess.Popen([str(OUT / ('diagc_tool' + EXT)), str(port), '1', str(nap), str(ms), '1000', '12', '22F190', 'h'],

@@ -108,6 +108,12 @@ static int block_read(const unsigned char *r, unsigned n)
     return (r[0] == 0x21 && n == 2u && r[1] >= 0xf0) || (r[0] == 0x22 && n >= 3u && (r[1] == 0xf2 || r[1] == 0xf3));
 }
 
+/* A service function: what it changes may be in any stored answer, and it is sent once. */
+static int writes(const unsigned char *r)
+{
+    return r[0] == 0x2e || r[0] == 0x30 || r[0] == 0x31 || r[0] == 0x3b || r[0] == 0x11;
+}
+
 /* A lone read of a dynamic block depends on who defined it: only a sequence that also
  * defines it has a fixed meaning. Tester present and clear are never shared. */
 static int shareable(const unsigned char *key, unsigned size)
@@ -116,7 +122,7 @@ static int shareable(const unsigned char *key, unsigned size)
     while (at < size) {
         const unsigned char *r = key + at + 1;
         unsigned n = key[at];
-        if (r[0] == 0x14 || r[0] == 0x3e) return 0;
+        if (r[0] == 0x14 || r[0] == 0x3e || writes(r)) return 0;
         if (defines(r)) defined = 1;
         if (!defined && block_read(r, n)) return 0;
         at += 1u + n;
@@ -128,7 +134,7 @@ static int clears(const unsigned char *key, unsigned size)
 {
     unsigned at;
     for (at = 2; at < size; at += 1u + key[at])
-        if (key[at + 1] == 0x14) return 1;
+        if (key[at + 1] == 0x14 || writes(key + at + 1)) return 1;
     return 0;
 }
 
@@ -302,8 +308,8 @@ static int echoes(const unsigned char *req, const CicFwDiagFrame *f)
 {
     if (f->bytes[0] != (unsigned char)(req[0] + 0x40)) return 0;
     switch (req[0]) {
-    case 0x22: return f->size > 2u && f->bytes[1] == req[1] && f->bytes[2] == req[2];
-    case 0x19: case 0x1a: case 0x21: case 0x2c: return f->size > 1u && f->bytes[1] == req[1];
+    case 0x22: case 0x2e: return f->size > 2u && f->bytes[1] == req[1] && f->bytes[2] == req[2];
+    case 0x11: case 0x30: case 0x31: case 0x3b: case 0x19: case 0x1a: case 0x21: case 0x2c: return f->size > 1u && f->bytes[1] == req[1];
     default: return 1;
     }
 }
@@ -482,8 +488,8 @@ static void run(CicFwMoip *m, const Job *j, Answer *a)
         if (a->result) break;
         if (defines(req)) owner[target] = 0;
         a->result = exchange(use, target, req, j->key[at], j->timeout, a, &f);
-        /* Never heard through the tester of the engine: ask through the other one. A clear is sent once. */
-        if (a->result == 2 && use == m && !via[target] && !is_engine(target) && req[0] != 0x14 && (use = body_session()) != 0) {
+        /* Never heard through the tester of the engine: ask through the other one. A clear or a write is sent once. */
+        if (a->result == 2 && use == m && !via[target] && !is_engine(target) && req[0] != 0x14 && !writes(req) && (use = body_session()) != 0) {
             late[target] = 0;
             a->result = exchange(use, target, req, j->key[at], j->timeout, a, &f);
             if (a->result == 0 || a->result == 1) via[target] = 2;
@@ -608,14 +614,15 @@ static unsigned parse(const unsigned char *b, unsigned n, unsigned char *key, un
                       unsigned *background)
 {
     unsigned at = CF_WIRE_REQ_HEAD, i;
-    if (n < CF_WIRE_REQ_HEAD || b[2] != 'C' || (b[3] != 'Q' && b[3] != 'A') || b[4] != 1 || b[6] > CICFW_DIAGC_STEPS)
+    if (n < CF_WIRE_REQ_HEAD || b[2] != 'C' || (b[3] != 'Q' && b[3] != 'A' && b[3] != 'S') || b[4] != 1 || b[6] > CICFW_DIAGC_STEPS)
         return 0;
     for (i = 0; i < b[6]; ++i) {
         unsigned size;
         if (at >= n) return 0;
         size = b[at++];
         if (!size || size > CICFW_DIAGC_STEP_MAX || size > n - at ||
-            !(cicfw_diag_allowed(b + at, size) || cicfw_diag_clear_allowed(b + at, size))) return 0;
+            !(b[3] == 'S' ? b[6] == 1 && cicfw_diag_service_allowed(b[5], b + at, size) :
+              cicfw_diag_allowed(b + at, size) || cicfw_diag_clear_allowed(b + at, size))) return 0;
         at += size;
     }
     if (at != n) return 0;

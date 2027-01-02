@@ -67,7 +67,7 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('USB=/fs/usb0', 'USB="%s"' % self.usb.as_posix())
         script = script.replace('DIR=/mnt/hbdebug/cicfw', 'DIR="%s"' % self.hdd.as_posix())
         script = script.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
-        script = script.replace('@ABI@', '4')
+        script = script.replace('@ABI@', '4').replace('@FORK@', '1')
         script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
         script = script.replace('HMI=/usr/Hmi/bin/HmiMain', 'HMI="%s/HmiMain"' % t.as_posix())
         script = script.replace('AAPROFILE=/mnt/hbdebug/aap', 'AAPROFILE="%s"' % t.as_posix())
@@ -180,7 +180,8 @@ class InstallerTests(unittest.TestCase):
         for name, version in have.items():
             self.installed_app(name, version)
         for name, version in usb.items():
-            self.app_payload(name, version, 'min_framework=9\r\n' if name in ('abi', 'future') else 'min_framework=4\r\n')
+            self.app_payload(name, version, 'min_framework=9\r\n' if name == 'abi' else 'min_framework=102\r\n' if name == 'future' else
+                             'min_framework=101\r\n' if name == 'fresh' else 'min_framework=4\r\n')
         (self.hdd / 'removed').mkdir()
         (self.hdd / 'removed/gone').write_bytes(b'')
         self.flash.mkdir(parents=True)
@@ -281,6 +282,25 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((self.flash.parent / 'R00/R00.manifest').is_file())
         self.assertTrue((self.alt / 'R00/R00.manifest').is_file())
         self.assertFalse((self.hdd / 'restart').exists())
+
+    def test_menu_entries_off_and_on(self):
+        script, app = self.prepare_worker()
+        def run(*a): subprocess.run([BASH, script.as_posix(), *a], cwd=self.hdd, check=True)
+        entry = self.hdd / 'entries/R00.xml'
+        run('install', app.as_posix(), 'demo', '1')
+        before = entry.read_bytes()
+        run('menus', 'off')
+        self.assertEqual((self.hdd / 'pkg.status').read_text().strip(), 'ok menus')
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'')
+        self.assertFalse(entry.exists())
+        self.assertTrue((self.hdd / 'apps/demo/active').is_file())
+        run('install', app.as_posix(), 'demo', '2')
+        self.assertFalse(entry.exists(), 'an update brings no entry back')
+        run('menus', 'on')
+        self.assertEqual(entry.read_bytes(), before)
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=demo\n')
+        self.assertFalse((self.hdd / 'restart').exists())
+        self.assertFalse((self.hdd / 'pkg.lock').exists())
 
     def test_worker_restarts_only_for_a_new_title(self):
         script, app = self.prepare_worker()

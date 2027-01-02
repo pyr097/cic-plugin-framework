@@ -262,6 +262,11 @@ def framework_abi():
     return re.search(r'#define CF_FRAMEWORK_ABI (\d+)u', (ROOT / 'src/runtime/runtime.c').read_text(encoding='utf-8')).group(1)
 
 
+def fork_level():
+    import re
+    return re.search(r'#define CF_FORK_LEVEL (\d+)u', (ROOT / 'src/runtime/plugin_ini.h').read_text(encoding='utf-8')).group(1)
+
+
 def stage_usb(pkg, cfwtool):
     """Raíz del USB de instalación (como el de AA): copie_scr.sh codificado + CFW/ + plugins/.
     Copia también un zip en out/CFW-<versión>-usb.zip para extraer en la raíz de un FAT32."""
@@ -287,7 +292,7 @@ def stage_usb(pkg, cfwtool):
         print('AVISO: sin out/gfx-package (python tools/build_gfx.py): instalador sin splash')
     ver = version()
     script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
-    script = script.replace('@VERSION@', ver).replace('@ABI@', framework_abi()).replace('\r\n', '\n').encode('utf-8')
+    script = script.replace('@VERSION@', ver).replace('@ABI@', framework_abi()).replace('@FORK@', fork_level()).replace('\r\n', '\n').encode('utf-8')
     (usb / 'copie_scr.sh').write_bytes(transform(script))
     (usb / 'README.txt').write_bytes((
         f'CFW {version()}: extract everything to the root of a FAT32 USB stick.\r\n'
@@ -387,7 +392,7 @@ def build_app_host(t, sdk, b):
         objects.append(obj)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda x: t.run('ntosh-gcc-3.3.5', [*flags, '-c', x[0], '-o', x[1]]), todo))
-    for name in ('src/app/host.c', 'src/app/manager.c', 'src/app/font16.c', 'src/app/letters.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c'):
+    for name in ('src/app/host.c', 'src/app/manager.c', 'src/app/font16.c', 'src/app/letters.c', 'src/app/icons.c', 'src/runtime/lang.c', 'src/ui/ui.c', 'src/diag/client.c', 'src/diag/moip.c'):
         obj = out / (Path(name).stem + '.o')
         t.run('ntosh-gcc-3.3.5', [*flags, '-c', ROOT / name, '-o', obj])
         objects.append(obj)

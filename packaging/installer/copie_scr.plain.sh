@@ -47,6 +47,7 @@ SPLOWN=/tmp/cfwsplash.owner
 SPLPID=
 MIN_FREE_KB=64
 ABI=@ABI@
+FORK=@FORK@
 SLOTS="R00 R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R12 R13 R14 R15"
 [ -d "$PAY" ] || exit 0
 echo "CFW installer @VERSION@" > "$LOG" || exit 80
@@ -420,7 +421,9 @@ update_apps() {
   [ "$IID" = "$AID" ] && [ -n "$IVER" ] || { echo "APP_SKIP_BAD_INI $AID"; continue; }
   [ "$IVER" = "$HAVE" ] && { echo "APP_SAME $AID $HAVE"; continue; }
   [ -z "$HAVE" ] || newer "$IVER" "$HAVE" || { echo "APP_KEPT $AID $HAVE (USB $IVER)"; continue; }
-  [ "${IMIN:-0}" -le "$ABI" ] || { echo "APP_NEEDS_CFW $AID $IVER"; continue; }
+  # From 101 on: 100 + the level of this fork (plugin_ini.h).
+  HAS=$ABI; [ "${IMIN:-0}" -lt 100 ] || HAS=$((100 + FORK))
+  [ "${IMIN:-0}" -le "$HAS" ] || { echo "APP_NEEDS_CFW $AID $IVER"; continue; }
   if [ -n "$HAVE" ]; then prog "60 UPDATING $AID $IVER"
   else prog "60 INSTALLING $AID $IVER"; fi
   /bin/sh "$DIR/pkg.sh" install "$SRC" "$AID" "$IVER"

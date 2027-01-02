@@ -91,6 +91,82 @@ int cicfw_diag_clear_allowed(const unsigned char *r, unsigned n)
     return 0;
 }
 
+/* ---- service functions (include/cicfw/diagc.h) --------------------------- */
+
+/* Every write that CFW lets through, whole: control unit, size and bytes. Anything else is refused here, before it gets to
+ * the car. The requests are those of BMW's own diagnosis files. */
+static const struct { Byte ecu, size, bytes[10]; } service_list[] = {
+    /* Engine: new battery, KWP and UDS. */
+    {0x12, 5, {0x31, 0x30, 0x00, 0x10, 0x00}},
+    {0x12, 10, {0x31, 0x30, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00}},
+    {0x12, 7, {0x31, 0x01, 0xf0, 0x30, 0x00, 0x10, 0x00}},
+    /* Engine: clear the history memory; learn the flap detection, the crankshaft wheel and the boost actuator again. */
+    {0x12, 2, {0x31, 0x03}},
+    {0x12, 3, {0x31, 0x03, 0x00}},
+    {0x12, 3, {0x31, 0x71, 0x00}},
+    {0x12, 2, {0x31, 0x96}},
+    {0x12, 3, {0x2e, 0x5f, 0xfc}},
+    /* Gearbox GS19: shift, pulse and all learned values; restart. */
+    {0x18, 2, {0x31, 0xa0}},
+    {0x18, 2, {0x31, 0xa2}},
+    {0x18, 2, {0x31, 0x0f}},
+    {0x18, 2, {0x11, 0x01}},
+    /* Gearbox GS1912: shifts, converter clutch. */
+    {0x18, 4, {0x30, 0x61, 0x01, 0x01}},
+    {0x18, 4, {0x30, 0x61, 0x01, 0x02}},
+    /* Double clutch gearbox: bite points, torque curves, slip. */
+    {0x18, 3, {0x30, 0xa0, 0x04}},
+    {0x18, 3, {0x30, 0xa1, 0x04}},
+    {0x18, 3, {0x30, 0xa2, 0x04}},
+    {0x18, 3, {0x30, 0xa3, 0x04}},
+    {0x18, 3, {0x30, 0xb2, 0x04}},
+    /* Transfer case: wear counters since the oil change, calibration, wear counters of its life, class and delivery state. */
+    {0x19, 2, {0x31, 0x31}},
+    {0x19, 2, {0x31, 0x32}},
+    {0x19, 2, {0x31, 0x33}},
+    {0x19, 2, {0x3b, 0x11}},
+    {0x19, 2, {0x3b, 0x12}},
+    {0x19, 4, {0x31, 0x20, 0xf0, 0x01}},
+    {0x19, 4, {0x31, 0x20, 0xf0, 0x03}},
+    {0x19, 4, {0x31, 0x20, 0xf0, 0x05}},
+    {0x19, 4, {0x31, 0x20, 0xf0, 0x06}},
+    {0x19, 4, {0x31, 0x01, 0xf0, 0x01}},
+    {0x19, 4, {0x31, 0x01, 0xf0, 0x03}},
+    {0x19, 4, {0x31, 0x01, 0xf0, 0x05}},
+    {0x19, 4, {0x31, 0x01, 0xf0, 0x06}}
+};
+
+/* Month and year of the next inspection, or "leave as it is". */
+static int service_date(unsigned month, unsigned year, unsigned keep_month, unsigned keep_year)
+{
+    return (month == keep_month && year == keep_year) || (month >= 1u && month <= 12u && year >= 20u && year <= 62u);
+}
+
+/* 2E 10 01 01: one service item (CBS) to 100 %, its counter one up. Short form of CBS 1 to 3, long one of CBS 4 and 5. */
+static int service_item(const unsigned char *r, unsigned n)
+{
+    static const Byte ids[] = {0x01, 0x02, 0x03, 0x04, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x10, 0x11, 0x12, 0x16, 0x20, 0x21, 0x23};
+    static const Byte head[] = {0x2e, 0x10, 0x01, 0x01}, none[] = {0x80, 0x00, 0x0f, 0xff};
+    unsigned i;
+    if ((n != 9u && n != 15u) || memcmp(r, head, sizeof head) || r[5] != 0x64 || r[6] != 0x1f) return 0;
+    for (i = 0; i < sizeof ids && ids[i] != r[4]; ++i) ;
+    if (i == sizeof ids) return 0;
+    if (n == 9u) return service_date(r[7], r[8], 0xff, 0xff);
+    return !memcmp(r + 7, none, sizeof none) && service_date(r[11], r[12], 0x0f, 0x3f) && r[13] == 0xff && !r[14];
+}
+
+int cicfw_diag_service_allowed(unsigned target, const unsigned char *r, unsigned n)
+{
+    unsigned i;
+    if (!r || n < 2u) return 0;
+    if (r[0] == 0x2e && r[1] == 0x10)
+        return n > 4u && (target == 0x12u || target == 0x13u || target == 0x19u || target == 0x29u || target == 0x60u || target == 0x78u) &&
+               service_item(r, n);
+    for (i = 0; i < sizeof service_list / sizeof service_list[0]; ++i)
+        if (service_list[i].ecu == target && service_list[i].size == n && !memcmp(service_list[i].bytes, r, n)) return 1;
+    return 0;
+}
+
 static int request_ok(const unsigned char *r, unsigned n)
 {
     return cicfw_diag_allowed(r, n) || cicfw_diag_clear_allowed(r, n);
@@ -338,7 +414,7 @@ int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,
     Byte buf[14 + 128];
     int k;
     if (!m || m->sock < 0 || !m->registered || tester != m->tester) return -1;
-    if (!request_ok(req, n)) return -1;
+    if (!request_ok(req, n) && !cicfw_diag_service_allowed(target, req, n)) return -1;
     k = cicfw_moip_build_request(buf, sizeof buf, m->tester, target, req, n);
     if (k < 0) return -1;
     m->most_error = 0; m->most_info = 0;

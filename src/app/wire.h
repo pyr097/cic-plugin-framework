@@ -21,7 +21,8 @@ enum {
     CF_APP_LOG,       /* a 1 = write to the log file */
     CF_APP_FEATURES,  /* a CICFW_HOST_CAP_*; the first ones are in argv */
     CF_APP_MGR_ITEM,  /* manager: a 1 installed, 2 on USB, 0 end; c flags; packed text.
-                       * End: c 1 busy, 2 restart pending, 4 logging, bits 8.. language in use, 12.. chosen (lang.h) */
+                       * End: c 1 busy, 2 restart pending, 4 logging, 8 and 16 copy of the logs, 32 an app is being opened, 64 it could
+                       * not be opened, 128 no entries in the BMW menus, bits 8.. language in use, 12.. chosen (lang.h), 1 << 16 apps on USB */
     /* app -> supervisor */
     CF_APP_READY = 32, /* a flags, b data mask */
     CF_APP_BEAT,

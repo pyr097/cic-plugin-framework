@@ -110,6 +110,11 @@ int cfw_car_query(unsigned ecu, const CfwCarStep *steps, unsigned count,
 #define CFW_CAR_LOST       0x11u /* the connection to the car ended during the request */
 #define CFW_CAR_OPEN       0x80u /* no connection to the car: CFW_CAR_OPEN + 1, 2 or 3 */
 
+/* 0.12.7 Release 5, jobs only. One service function: a request that CFW knows (cicfw_diag_service_allowed() in
+ * cicfw/diag.h); every other write is refused with -1. Sent once. Results as above. After 2 or -1 read the values again to
+ * see whether the ECU did it. Ask the user first, and only with the car standing, the ignition on and the engine off. */
+int cfw_car_service(unsigned ecu, const CfwCarStep *request, uint32_t timeout_ms, CfwCarReply *reply);
+
 /* CFW 0.12, jobs only. Opens the connection to the car now, which a query does too: 0 = open, -1 = no. */
 int cfw_car_ready(CfwCarReply *reply);
 

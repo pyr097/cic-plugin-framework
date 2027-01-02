@@ -108,7 +108,10 @@ add_slot() {
  echo "$R=$PID" >> "$WANT/routes.ini" || return 1
  echo "SLOT $R $PMENU $PID"
 }
+# menus.off: the user opens the apps in the boxes of CFW and wants no entries for them.
+[ -f "$DIR/menus.off" ] && echo MENUS_OFF
 for A in "$DIR"/apps/*/active; do
+ [ -f "$DIR/menus.off" ] && break
  [ -f "$A" ] || continue
  read VER < "$A"
  VER=${VER%%[!A-Za-z0-9._-]*}

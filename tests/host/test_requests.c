@@ -14,13 +14,13 @@ int main(void)
     cf_request_leave(2); cf_request_leave(2); cf_request_leave(7);
     assert(cf_requests_take()==((1u<<2)|(1u<<7)));
     assert(cf_requests_take()==0);
-    cf_request_leave(-1); cf_request_leave(8);
+    cf_request_leave(-1); cf_request_leave(16);
     assert(cf_requests_take()==0);
     cf_requests_stop(); cf_request_leave(1);
     assert(cf_requests_take()==0 && !cf_requests_active());
     cf_requests_start(); assert(cf_requests_active());
     assert(cf_requests_take()==0);
-    cf_request_turn(3); cf_request_turn(3); cf_request_turn(8); cf_request_leave(1);
+    cf_request_turn(3); cf_request_turn(3); cf_request_turn(16); cf_request_leave(1);
     assert(cf_turns_take()==(1u<<3) && cf_turns_take()==0);
     assert(cf_requests_take()==(1u<<1)); /* turns and leaves are independent */
     cf_request_turn(3); cf_requests_stop(); cf_requests_start();

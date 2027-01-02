@@ -28,7 +28,7 @@ python SDK/cfw.py package --project PROJECT
 The project is `app.c`, `plugin.ini` and, if needed, more `.c` and `.h` files. Files in `assets/` are installed with the app.
 `preview` and `--target host` are for the graphical template only.
 
-`plugin.ini` uses `type=app` and `min_framework=5`, or `7` if the app needs what CFW 0.12 added. There is no `lib` or `exec` key. `autostart=1` starts the app when the
+`plugin.ini` uses `type=app` and `min_framework=5`, or `7` if the app needs what CFW 0.12 added. `101` asks for 0.12.7 Release 5 or later of this fork. There is no `lib` or `exec` key. `autostart=1` starts the app when the
 CIC starts.
 
 ## Structure
@@ -68,6 +68,7 @@ if they have changed since.
 | Slow work | `cfw_job`: one background thread, jobs in order, the result handed back to the app thread. `cfw_lock` protects data that both use meanwhile |
 | Rows with their own Back or Cancel | `cfw_hmi_own_back`: CFW leaves out its own row |
 | Car | `cfw_car_query`: fault memory reading and clearing, live values, through the service shared by all apps. The app in use goes first; one in background waits for the gaps. `cfw_car_identify_all` asks every ECU to identify itself; `cfw_car_ready` opens the connection |
+| Service functions | `cfw_car_service` (`min_framework=101`): one write of a fixed list, such as a service item or a new battery. Ask the user first, and check that the car stands with the ignition on and the engine off. It is sent once: after no answer, read the values again before another try |
 | Files | `cfw_file_*` in the data folder, the installed assets or the USB drive |
 | Other | `cfw_log`, `cfw_time_ms`, `cfw_unix_time`, `cfw_sleep_ms`, `cfw_exit` |
 

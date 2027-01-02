@@ -10,48 +10,45 @@ CFW adds **Settings > CFW** to the CIC (QNX 6.3, SH4). Each app gets its own ent
 information or Multimedia. Apps can draw native BMW screens, use their own graphics, start with the car and read the car's
 control units.
 
-![App manager, installed apps](docs/images/manager-installed.png)
+![CFW: boxes for Live Monitor, Diagnostics, Service, xDrive, Plugins and Settings](docs/images/home.png)
 
 > [!TIP]
 > **Recommended way to install:** [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite), a Windows app that makes the USB stick for you. [How](#recommended-bmw-cic-usb-suite)
 
-**See what it can run:** Live Monitor and xDrive, in [apps for CFW](#apps-for-cfw).
+**See what it can run:** Live Monitor, Diagnostics, Service and xDrive, in [apps for CFW](#apps-for-cfw).
 
 ## What's new:
 
 This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemalm32/cic-plugin-framework)**, based on version
-0.12.7; this is **0.12.7 Release 4**. Compared with the original:
+0.12.7; this is **0.12.7 Release 5**. Compared with the original:
 
 **Look**
 
-- New full-screen app manager in the design of the
-  [Live Monitor](https://github.com/pyr097/cic-live-monitor) fork: the same colours, rows, buttons and tabs.
-- Versions are lined up on the right, and an available update is highlighted.
+- **CFW opens with boxes**: one for each of its apps that is installed, and Plugins and Settings. BACK from an app returns to the boxes.
+- **Plugins** and **Settings** with a list on the left and a panel on the right, in the same design as the apps.
 - The ready-made components for apps with their own graphics, and the progress screen of the USB installer, use the same colours.
 
 **Functions**
 
-- **Settings > CFW** opens the manager straight away. BACK from it shows the CFW menu, and BACK again returns to the settings.
-- The manager has **Installed**, **USB** and **Settings** tabs, and a page for each app with Update and Remove, or Install.
+- **Settings > CFW** opens the boxes straight away. BACK from them shows the CFW menu, and BACK again returns to the settings.
+- **Plugins** has every installed app and the new ones on the stick, with Open, Update, Install, Turn off, Autostart and Remove.
+- **Plugins in the BMW menus** can be switched off: then the apps open from CFW only.
 - Removing an app and restarting the CIC ask for a second press.
 - **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, in the manager and in the BMW lists of CFW.
 - New **Language** setting. On Auto, CFW follows the CIC, and uses English when the CIC is in any other language.
-- **Start with the CIC** can be switched on or off for each app.
-- An app can be **disabled** without removing it.
-- **Copy logs to USB** from the manager.
-- **Information** page: version, free space, apps installed and running, and apps closed by an error.
+- **Autostart** with the CIC can be switched on or off for each app.
+- An app can be **turned off** without removing it.
+- **Copy logs to USB** from the settings.
+- **About** page: version, free space, apps installed and running, and apps closed by an error.
 - **Faster drawing**: CFW measures whether the graphics chip of the CIC copies the picture faster than the processor, and uses the faster way.
 - **An app that needs the car for itself gets it at once**: CFW closes its shared connection, and the other apps read again when it is done. xDrive uses this to switch.
 - **A window while the manager works** on installing, updating, removing or copying logs, which says at the end if it worked.
 - The USB installer checks the free space on the hard disk of the CIC first, and changes nothing when it is full.
+- **Service functions**: an app may reset service items, register a battery and reset learned values. CFW knows the exact requests and refuses every other write.
 - The USB installer is in English only.
 
-**Removed**
-
-- The manager has no Open button: apps open from their own BMW menu entry. The [BMW list](#app-manager), still available, has one.
-
-The version number is that of the original. The app API only gains two events and one function (`cicfw_diagc_hold`), and the USB layout is the same, so apps
-made for CFW 0.12.0 need no changes. This version is tested on a PC and in a car: a **BMW E92 330d from 2010** (N57)
+The version number is that of the original. Apps made for CFW 0.12.0 need no changes. [Live Monitor](https://github.com/pyr097/cic-live-monitor) from 0.9.7 Release 11 on, with
+Diagnostics and Service, needs **this** CFW: the original one does not have what they use and refuses them. This version is tested on a PC and in a car: a **BMW E92 330d from 2010** (N57)
 with CIC HIGH. Compatibility with other cars and CIC versions comes from the
 original project.
 
@@ -65,15 +62,19 @@ original project.
 - **A free compiler** is enough to write an app, with an SDK that includes a template and tools.
 - English, Spanish, German, French, Italian, Dutch, Portuguese, Polish and Russian, following the CIC language or set by hand.
 
-## App manager
+## The screen of CFW
 
-Open **Settings > CFW**: the app manager opens.
+Open **Settings > CFW**: the boxes open. An app has its box as soon as it is installed. Without any app there are only two:
 
-| Installed apps | One app |
+| With Live Monitor and xDrive installed | Without any plugin |
 | --- | --- |
-| ![Installed apps with their versions](docs/images/manager-installed.png) | ![One app: update, remove, enable and start with the CIC](docs/images/manager-detail.png) |
-| **New apps on the USB stick** | **Settings** |
-| ![New apps on the USB stick](docs/images/manager-usb.png) | ![Logging, language, logs, information and restart](docs/images/manager-settings.png) |
+| ![Boxes for Live Monitor, Diagnostics, Service, xDrive, Plugins and Settings](docs/images/home.png) | ![Two boxes: Plugins and Settings](docs/images/home-empty.png) |
+| **Plugins: one that has an update** | **Plugins: a new one on the USB stick** |
+| ![List of the plugins and the page of Live Monitor](docs/images/manager-detail.png) | ![A plugin on the USB stick with its Install button](docs/images/manager-usb.png) |
+| **Settings** | **Remove asks again** |
+| ![Language, plugins in the BMW menus, logging, logs, restart, about](docs/images/manager-settings.png) | ![Remove: press again](docs/images/manager-remove.png) |
+
+Press a box to open it. BACK from an app returns to the boxes. BACK from the boxes shows the short CFW menu, and BACK again the settings of the CIC.
 
 While an app is installed, updated or removed, or the logs are copied, a window asks you to wait, and then it says if it worked:
 
@@ -81,16 +82,20 @@ While an app is installed, updated or removed, or the logs are copied, a window 
 | --- | --- |
 | ![Window with a moving bar: Updating, please wait](docs/images/manager-window.png) | ![Window: Installed, with an OK button](docs/images/manager-window-done.png) |
 
-If a restart is pending, **Settings** in the manager says so. *Pictures rendered on a PC from the code of the manager, with
-sample apps.*
+*Pictures rendered on a PC from the code of CFW, with sample apps.*
 
 On the page of an app:
 
-- **App: Enabled / Disabled.** A disabled app stays installed but does not open or start.
-- **Start with the CIC: on / off.** The app starts in the background when the car does. Live Monitor uses it for its pop-ups.
+- **Open.** The same as its box. Apps that have no box of their own open from here or from their BMW menu entry.
+- **Turn off / Turn on.** An app that is turned off stays installed but does not open or start.
+- **Autostart: on / off.** The app starts in the background when the car does. Live Monitor uses it for its pop-ups, and Diagnostics goes with it to
+  record the particulate filter.
 
-In **Settings**, **Copy logs to USB** puts the logs in `CFW_LOGS` on the stick, and **Information** shows the version, the free
-space and which apps closed because of an error.
+In **Settings**:
+
+- **Plugins in the BMW menus: on / off.** Off takes the entries of the apps out of Vehicle information and the other BMW menus. CFW stays in Settings.
+- **Copy logs to USB** puts the logs in `CFW_LOGS` on the stick.
+- **About CFW** shows the version, the free space and which apps closed because of an error.
 
 **BMW list instead of the full screen:** put an empty file named `cicfw-classic` in the root of the USB stick, and keep the stick
 in. Use it too if the full screen does not open.
@@ -99,17 +104,17 @@ in. Use it too if the full screen does not open.
 
 | Italian | German |
 | --- | --- |
-| ![Installed apps in Italian](docs/images/manager-italian.png) | ![Settings in German](docs/images/manager-german.png) |
+| ![The boxes in Italian](docs/images/manager-italian.png) | ![Settings in German](docs/images/manager-german.png) |
 | **Russian** | **Polish** |
-| ![Settings in Russian](docs/images/manager-russian.png) | ![Installed apps in Polish](docs/images/manager-polish.png) |
+| ![The boxes in Russian](docs/images/manager-russian.png) | ![Installed apps in Polish](docs/images/manager-polish.png) |
 | **Portuguese** | **Dutch** |
 | ![Settings in Portuguese](docs/images/manager-portuguese.png) | ![Installed apps in Dutch](docs/images/manager-dutch.png) |
 
-Each press on **Settings > Language** in the manager changes to the next one: Auto, English, Spanish, German, French, Italian,
+Each press on **Settings > Language** changes to the next one: Auto, English, Spanish, German, French, Italian,
 Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Settings > CFW**. The choice is remembered.
 
 - It changes the texts of CFW only. Each app has its own language: Live Monitor, for example, has the same setting.
-- In the full-screen manager, Spanish, German, French and Italian are written without accents. Dutch, Portuguese, Polish and Russian
+- On the screen of CFW, Spanish, German, French and Italian are written without accents. Dutch, Portuguese, Polish and Russian
   have all their letters.
 - The BMW lists are drawn by the CIC with its own font, which may not have every letter. In Polish they are written without the
   Polish accents. In Russian they are in Russian when the CIC itself is in Russian, and in English on any other CIC.
@@ -119,14 +124,16 @@ Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Setting
 
 | App | What it does |
 |---|---|
-| [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data and fault codes, full screen: boost, power, temperatures, DPF, charts |
+| [Live Monitor](https://github.com/pyr097/cic-live-monitor) | live engine data on the whole screen: boost, power, temperatures, acceleration times, charts |
+| Diagnostics, [in the same ZIP](https://github.com/pyr097/cic-live-monitor#diagnostics) | fault codes of every control unit, particulate filter (DPF), engine check, intake and EGR, gearbox |
+| Service, [in the same ZIP](https://github.com/pyr097/cic-live-monitor#service) | reset service items, register a new battery, reset learned values of engine, gearbox and transfer case |
 | [xDrive](https://github.com/pyr097/cic-xdrive) | switch xDrive off and on, watch the transfer case and clear DSC faults |
 
-| Live Monitor: live engine data | Live Monitor: fault codes |
+| Live Monitor: live engine data | Diagnostics: fault codes |
 | --- | --- |
-| [![Live Monitor: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![Live Monitor: fault codes of the engine](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/faults-list.png)](https://github.com/pyr097/cic-live-monitor#fault-codes) |
-| **Live Monitor: particulate filter** | **xDrive: switch it off and on** |
-| [![Live Monitor: particulate filter](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/dpf.png)](https://github.com/pyr097/cic-live-monitor#dpf-history) | [![xDrive: main page](https://raw.githubusercontent.com/pyr097/cic-xdrive/main/docs/images/main.png)](https://github.com/pyr097/cic-xdrive) |
+| [![Live Monitor: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![Diagnostics: fault codes of the engine](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/faults-list.png)](https://github.com/pyr097/cic-live-monitor#fault-codes) |
+| **Diagnostics: particulate filter** | **xDrive: switch it off and on** |
+| [![Diagnostics: particulate filter](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/dpf.png)](https://github.com/pyr097/cic-live-monitor#particulate-filter-dpf) | [![xDrive: main page](https://raw.githubusercontent.com/pyr097/cic-xdrive/main/docs/images/main.png)](https://github.com/pyr097/cic-xdrive) |
 
 CFW and each app have a ZIP of their own. Extract them to the root of the same USB stick and it installs everything. The apps can run
 at the same time: CFW shares one diagnosis connection between them.
@@ -171,8 +178,7 @@ Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-c
 
 | Action | Control |
 | --- | --- |
-| Move through a list or the buttons | Turn, or move up or down |
-| Change tab | Move left or right |
+| Move through the boxes, a list or the buttons | Turn, or move the controller |
 | Open an app, press a button, change a setting | Press |
 | Go up a level or leave | Back |
 
@@ -186,7 +192,7 @@ Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-c
 | App entries `R00`..`R15` | a 0.5 KiB manifest in flash, XML on the HDD | one BMW menu entry per app |
 | Runtime `runtime.so` | HDD | menus and their languages, app catalog, installer, native modules, BMW adapter, logs |
 | Diagnosis service `cfwdiagd` | HDD, own process | one connection to the control units, shared by all the apps |
-| App manager | part of `cicfw-app` on the HDD, own process | the full-screen manager; `runtime.so` does the installing and removing |
+| Screen of CFW | part of `cicfw-app` on the HDD, own process | the boxes, the plugins and the settings; `runtime.so` does the installing and removing |
 | Isolated apps | `app.so` on the HDD, own process | BMW lists and pages, notices, graphics (LVGL), diagnosis; built with a free GCC |
 | Native apps | `.so` on the HDD, loaded in HmiMain | BMW lists and pages, events, car data |
 | Exec apps | own process on the HDD | own graphics (LVGL), services, diagnosis |
@@ -248,7 +254,7 @@ if (!cicfw_moip_open(&m, 0, cicfw_clock_ms() + 10000u)) {
 }
 ```
 
-Read-only allowlist plus clear-all-DTC, no cable. See the [MOIP API](docs/develop/moip-api.md).
+Read-only allowlist plus clear-all-DTC and a fixed list of service functions, no cable. See the [MOIP API](docs/develop/moip-api.md).
 
 ## Building
 
@@ -280,7 +286,7 @@ The build checks the SH4 ELF files, the XML descriptors and the flash budget, an
 include/cicfw/       public C headers: app.h, module.h, runtime.h, gfx.h, ui.h, lvgl.h, diag.h, diagc.h
 src/bootstrap/       flash bootstrap and loader
 src/runtime/         runtime: menus, languages, catalog, modules, BMW adapter, logs
-src/app/             host process and supervisor of isolated apps, full-screen app manager
+src/app/             host process and supervisor of isolated apps, the screen of CFW
 src/gfx/             graphics provider, LVGL renderer, installer splash
 src/diag/            shared diagnosis service, its client, MOIP transport and the moipq tool
 src/tools/           cfwtool (installer helper)

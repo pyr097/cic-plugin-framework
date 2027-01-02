@@ -27,6 +27,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -34,10 +35,13 @@
 int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_P_NOWAITO 3 /* QNX process.h: sin espera y sin zombie */
 
+#ifndef CF_ROOT /* host tests */
 #define CF_ROOT   "/mnt/hbdebug/cicfw"
+#endif
 #define CF_APPS   CF_ROOT "/apps"
 #define CF_LANGUAGE CF_ROOT "/language"
 #define CF_AUTO_DIR CF_ROOT "/auto" /* one file per app whose autostart the user set: 0 or 1 */
+#define CF_MENUS_OFF CF_ROOT "/menus.off" /* no entries of the apps in the BMW menus */
 #define CF_OFF_DIR  CF_ROOT "/off"  /* one empty file per disabled app */
 #define CF_APP_HOST CF_ROOT "/cicfw-app"
 #define CF_PKG    CF_ROOT "/pkg.sh"
@@ -125,6 +129,18 @@ static unsigned g_poll_left;
 /* Módulo native en pantalla (página o terminalUI) y dueño de la pantalla completa. */
 static int g_cur = -1;
 static int g_full = -1;
+/* The boxes of CFW (the full-screen manager) open an app on the full screen that is already there, and its BACK brings them
+ * back: the BMW menu in between is never seen. */
+static int g_manager = -1;     /* slot of the full-screen manager */
+static int g_home;             /* g_full was opened from the boxes */
+static int g_swap = -1;        /* slot that gets the full screen in the next turn */
+static int g_opening = -1;     /* chosen there, not on screen yet */
+static long g_opening_ms, g_answer_ms;
+static int g_open_failed;
+static int g_rows_from_home;   /* the BMW list in front is of an app chosen in the boxes */
+static int g_after = -1;       /* to show in the BMW list once the boxes have closed: it has no screen of its own */
+#define CF_OPEN_LIMIT_MS 21000L /* as CF_APP_START_MS of the supervisor, and a little */
+#define CF_OPEN_ROWS_MS  3000L  /* it runs and has not asked for its screen: then it only has rows */
 static int g_native_page;      /* BMW state shown by the module: 0, 30 page or 50 screen */
 static int g_page_callback;
 static uint32_t g_caps;        /* bootstrap capabilities of the active route */
@@ -409,15 +425,20 @@ static int app_disabled(const char *id)
     return exists(path);
 }
 
-/* plugin.ini unless the user chose otherwise; never for a disabled or an exec app. */
+/* plugin.ini unless the user chose otherwise; never for a disabled or an exec app. An app that follows
+ * another one (with=) also starts with the CIC when that one does. */
 static int app_autostarts(const CfEntry *e)
 {
     char path[CF_PATH_MAX], c = 0;
-    int f;
+    int f, i;
     if (e->p.type == CF_TYPE_EXEC || app_disabled(e->p.id)) return 0;
     app_file(path, sizeof path, CF_AUTO_DIR, e->p.id);
     f = open(path, O_RDONLY);
-    if (f < 0) return e->p.autostart;
+    if (f < 0) {
+        for (i = 0; !e->p.autostart && e->p.with[0] && i < g_menu.ninstalled; ++i)
+            if (!strcmp(g_inst[i].p.id, e->p.with) && !g_inst[i].p.with[0]) return app_autostarts(&g_inst[i]);
+        return e->p.autostart;
+    }
     if (read(f, &c, 1) != 1) c = 0;
     close(f);
     return c == '1';
@@ -465,6 +486,11 @@ static int open_module(const CfEntry *e)
 }
 
 /* In the background: the app must not ask for the screen. */
+static int may_open(const CfEntry *e)
+{
+    return cf_fw_enough(e->p.min_framework, CF_FRAMEWORK_ABI) && !app_disabled(e->p.id);
+}
+
 static int open_at_boot(const CfEntry *e)
 {
     int s;
@@ -503,7 +529,7 @@ static void autostart(void)
         const CfEntry *e = &g_inst[i];
         if (app_autostarts(e) &&
             !(g_auto_blocked && e->p.type != CF_TYPE_APP) &&
-            e->p.min_framework <= CF_FRAMEWORK_ABI) {
+            may_open(e)) {
             int s = open_at_boot(e);
             if (s >= 0) cf_mod_language(s, language);
             rlog(s >= 0 ? "autostart ok" : "autostart error", e->p.id);
@@ -669,6 +695,20 @@ static int running_slot(const char *id)
     return -1;
 }
 
+/* with= in plugin.ini: what works behind another app starts when the user opens that one. */
+static void open_followers(const char *id)
+{
+    int i;
+    for (i = 0; i < g_menu.ninstalled; ++i) {
+        const CfEntry *e = &g_inst[i];
+        int s;
+        if (e->p.type != CF_TYPE_APP || strcmp(e->p.with, id) || cf_mod_find(e->p.id) >= 0 || !may_open(e)) continue;
+        s = open_at_boot(e);
+        if (s >= 0) cf_mod_language(s, language);
+        rlog(s >= 0 ? "follows" : "follow error", e->p.id);
+    }
+}
+
 static void open_native(const CfEntry *e)
 {
     int s = open_module(e);
@@ -687,6 +727,7 @@ static void open_native(const CfEntry *e)
         g_msg[0] = 0;
         if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
         rlog("native", e->p.id);
+        open_followers(e->p.id);
     }
 }
 
@@ -777,12 +818,29 @@ static void stop_app(const CfEntry *e)
     if (m < 0) return;
     if (g_full == m) {
         g_full = -1;
-        g_native_page = g_entering = g_popup = 0;
+        g_native_page = g_entering = g_popup = g_home = 0;
     }
+    if (g_opening == m) g_opening = -1;
+    if (g_swap == m) g_swap = -1;
+    if (g_after == m) g_after = -1;
     if (g_cur == m)
         g_cur = -1;
     cf_mod_shutdown(e->p.id);
     cf_hmi_post(sync_data, 0);
+}
+
+/* The worker writes the entries again: with menus.off there are none. */
+static void toggle_menus(void)
+{
+    int pid;
+    if (pkg_alive() || (unlink(CF_STATUS) != 0 && errno != ENOENT)) return;
+    rlog("menus", exists(CF_MENUS_OFF) ? "on" : "off");
+    pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, "menus", exists(CF_MENUS_OFF) ? "on" : "off", (char *)0);
+    if (pid <= 0) return;
+    g_pkg_pid = pid;
+#ifdef CF_ROUTES
+    g_routes_stale = 1;
+#endif
 }
 
 static void copy_logs(void)
@@ -820,7 +878,7 @@ static void toggle(unsigned cmd, const CfEntry *e)
         rc = app_setting(CF_AUTO_DIR, e->p.id, on ? "1" : "0");
         /* An isolated app can start at once, in the background; a native one with the next start. */
         if (!rc && on && e->p.type == CF_TYPE_APP && cf_mod_find(e->p.id) < 0 &&
-            e->p.min_framework <= CF_FRAMEWORK_ABI) {
+            may_open(e)) {
             int s = open_at_boot(e);
             if (s >= 0) cf_mod_language(s, language);
         }
@@ -884,6 +942,8 @@ static unsigned app_flags_of(int i)
     return f;
 }
 
+static void open_from_home(const CfEntry *e);
+
 static void mgr_add(CfAppMsg *m, unsigned kind, unsigned flags, const CfEntry *e, const char *upd)
 {
     const char *t[4];
@@ -900,13 +960,21 @@ static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
     CfCmd c;
     scan();
     c.kind = CF_CMD_NONE; c.index = 0;
-    if (cmd != 0) g_logs = 0;
+    if (cmd != 0) g_logs = g_open_failed = 0;
     if (cmd == CF_CMD_LOGGING || cmd == CF_CMD_RESTART || cmd == CF_CMD_LANGUAGE ||
         (cmd == CF_CMD_LOGS && !g_menu.busy))
         c.kind = (int)cmd;
     else if (cmd == CF_CMD_INSTALL && !g_menu.busy) {
         for (i = 0; i < g_menu.nusb; ++i)
             if (!strcmp(g_usb[i].p.id, id) && g_usb[i].err == CF_INI_OK) { c.kind = (int)cmd; c.index = i; }
+    } else if (cmd == CF_CMD_MENUS && !g_menu.busy) {
+        toggle_menus();
+        scan();
+        if (g_pkg_pid > 0) start_poll();
+    } else if (cmd == CF_CMD_OPEN) {
+        g_open_failed = 1;
+        for (i = 0; i < g_menu.ninstalled; ++i)
+            if (!strcmp(g_inst[i].p.id, id)) open_from_home(&g_inst[i]);
     } else if ((cmd == CF_CMD_REMOVE || cmd == CF_CMD_AUTOSTART || cmd == CF_CMD_ENABLE) && !g_menu.busy) {
         for (i = 0; i < g_menu.ninstalled; ++i)
             if (!strcmp(g_inst[i].p.id, id)) { c.kind = (int)cmd; c.index = i; }
@@ -930,11 +998,10 @@ static int manage(unsigned cmd, const char *id, CfAppMsg *out, int max)
     out[n].kind = CF_APP_MGR_ITEM;
     out[n].c = (g_menu.busy ? 1u : 0u) | (g_menu.restart ? 2u : 0u) | (g_menu.logging ? 4u : 0u) |
         (g_logs == 1 ? 8u : g_logs == 2 ? 16u : 0u) |
-        ui_language() << 8 | g_menu.lang_choice << 12;
+        (g_opening >= 0 ? 32u : 0u) | (g_open_failed ? 64u : 0u) | (exists(CF_MENUS_OFF) ? 128u : 0u) |
+        ui_language() << 8 | g_menu.lang_choice << 12 | (g_menu.nusb >= 0 ? 1u << 16 : 0u);
     return n + 1;
 }
-
-static int g_manager = -1; /* slot of the full-screen manager */
 
 /* A file cicfw-classic on the USB keeps the BMW list manager, as a way back. */
 static void open_manager(void)
@@ -946,6 +1013,8 @@ static void open_manager(void)
     if (s < 0) return; /* the classic list stays */
     g_cur = g_manager = s;
     g_menu.page = CF_PAGE_MODULE;
+    g_opening = -1;
+    g_open_failed = 0;
     cf_mod_language(s, language);
     {
         /* select needs the row count. The last row given is kept for Back: with room for one, the
@@ -1043,11 +1112,92 @@ static void mod_refresh(int slot)
     rt_unlock();
 }
 
+/* Another app on the full screen that is in front: no BMW state changes. Hidden by a camera or another menu, the new one
+ * is shown when the screen comes back. */
+static void swap_screen(int slot)
+{
+    int was = g_full, on = g_focus.vis != 0 && !(g_cam_state == 1 && g_cam.vis == 0);
+    cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 0, 0);
+    g_full = g_cur = slot;
+    g_menu.page = CF_PAGE_MODULE;
+    g_cam_rehide = 0;
+    if (on) cf_mod_event(slot, CICFW_MOD_EV_VISIBILITY, 1, 0);
+    g_home = slot != g_manager;
+    if (!g_home) cf_mod_event(was, CICFW_MOD_EV_FOCUS, 1, 0); /* as after any return: its list */
+    rlog("full screen", g_home ? "from home" : "back to home");
+}
+
+static void mod_enter(int slot);
+static void mod_leave(int slot);
+
+/* The manager asked for an app. g_open_failed is 1 until that has worked. */
+static void open_from_home(const CfEntry *e)
+{
+    int s;
+    if (!may_open(e) || g_full != g_manager || g_full < 0) return;
+    if (e->p.type == CF_TYPE_EXEC) {
+        open_app(e);
+        g_open_failed = running_slot(e->p.id) < 0;
+        if (!g_open_failed) mod_leave(g_manager);
+        return;
+    }
+    s = open_module(e);
+    if (s < 0) {
+        rlog("native error", e->p.id);
+        return;
+    }
+    g_open_failed = 0;
+    cf_mod_language(s, language);
+    if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
+    rlog("open from home", e->p.id);
+    open_followers(e->p.id);
+    if (e->p.type == CF_TYPE_NATIVE) {
+        g_after = s;
+        mod_leave(g_manager);
+        return;
+    }
+    g_opening = s;
+    g_opening_ms = mono_ms();
+    g_answer_ms = 0;
+    switch (cf_app_show(s)) {
+    case 1: mod_enter(s); break;
+    case -1: g_answer_ms = g_opening_ms - CF_OPEN_ROWS_MS; break; /* requests_poll shows its rows */
+    default: break;
+    }
+}
+
+/* Has the chosen app come, can it not come, or does it only have rows? */
+static void opening_poll(void)
+{
+    unsigned st;
+    long now = mono_ms();
+    if (g_opening < 0) return;
+    if (g_full != g_manager || g_full < 0) { g_opening = -1; return; } /* the user left meanwhile */
+    st = cf_app_state(g_opening);
+    if (st & CF_APP_ANSWERS) {
+        if (!g_answer_ms) g_answer_ms = now;
+        if (now - g_answer_ms < CF_OPEN_ROWS_MS) return;
+        g_after = g_opening;
+        g_opening = -1;
+        mod_leave(g_manager);
+    } else if (now - g_opening_ms > CF_OPEN_LIMIT_MS || (!(st & CF_APP_RUNNING) && now - g_opening_ms > 2000L)) {
+        rlog("open from home", "failed");
+        g_opening = -1;
+        g_open_failed = 1;
+    }
+}
+
 /* Solo hilo HMI (callbacks del módulo). */
 static void mod_enter(int slot)
 {
     if (g_native_page)
         return;
+    if (g_opening >= 0 && slot == g_opening && g_full >= 0 && g_full == g_manager) {
+        g_opening = -1;
+        g_swap = slot; /* not here: this is a callback of one of the two */
+        return;
+    }
+    if ((g_home && slot == g_full) || slot == g_swap) return; /* it asked twice */
     g_full = slot;
     g_cur = slot;
     g_menu.page = CF_PAGE_MODULE;
@@ -1067,6 +1217,10 @@ static void mod_leave(int slot)
 {
     if (g_full != slot)
         return;
+    if (g_home && slot != g_manager && !g_native_page && (cf_app_state(g_manager) & CF_APP_ANSWERS)) {
+        g_swap = g_manager;
+        return;
+    }
     g_entering = 0;
     cf_focus_leave(&g_focus);
     /* g_full sigue puesto: el foco de Apps (rt_open) vuelve a la página del módulo. */
@@ -1245,6 +1399,11 @@ static void requests_poll(void)
         if (g_full>=0 && (mask&(1u<<(unsigned)g_full))) mod_leave(g_full);
         rt_unlock();
     }
+    if (g_opening >= 0) {
+        rt_lock();
+        opening_poll();
+        rt_unlock();
+    }
     synced = turns != 0;
     for (slot = 0; turns; ++slot, turns >>= 1) {
         int shown;
@@ -1252,10 +1411,17 @@ static void requests_poll(void)
         rt_lock();
         shown = g_menu.page == CF_PAGE_MODULE && g_cur == (int)slot;
         g_page_callback = 1; /* BMW templates allowed, as in a select */
-        cf_mod_event((int)slot, CF_MOD_EV_TURN, shown, 0);
+        cf_mod_event((int)slot, CF_MOD_EV_TURN, shown || (int)slot == g_opening, 0);
         g_page_callback = 0;
         if (shown)
             render();
+        rt_unlock();
+    }
+    if (g_swap >= 0) {
+        rt_lock();
+        slot = (unsigned)g_swap;
+        g_swap = -1;
+        if (g_full >= 0 && g_full != (int)slot) swap_screen((int)slot);
         rt_unlock();
     }
     if (synced) { /* an app says which values of the car it uses once it has started */
@@ -1356,8 +1522,8 @@ static CicFwStatus rt_open(void *context)
             cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 0, 0);
             if (g_native_page) /* its page is gone: the next opening starts at its list */
                 cf_mod_event(g_full, CICFW_MOD_EV_FOCUS, 1, 0);
-            g_full = -1;
-            g_entering = g_native_page = 0;
+            g_full = g_opening = g_swap = g_after = -1;
+            g_entering = g_native_page = g_home = g_rows_from_home = 0;
         }
         g_popup = 0;
         active_route = route_of(context);
@@ -1402,8 +1568,14 @@ static CicFwStatus rt_open(void *context)
         rt_unlock();
         return CICFW_OK;
     }
+    int shown_rows = 0;
     g_msg[0] = 0;
     const int fresh = g_full < 0;
+    /* The user went elsewhere with MENU and comes back to the entry: the boxes again. After BACK its list stays. */
+    const int again = !fresh && !g_focus.leaving && mono_ms() - (long)g_enter_ms > 3000L;
+    const int home = g_home;
+    g_home = 0;
+    g_opening = g_swap = -1;
     if (g_full >= 0) {
         /* Vuelta desde la pantalla completa: seguir en la página del módulo. */
         int s = g_full;
@@ -1414,15 +1586,26 @@ static CicFwStatus rt_open(void *context)
         g_menu.page = CF_PAGE_MODULE;
         cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
 #ifdef CF_ROUTES
-        if (s == g_manager && in_settings()) {
+        if ((s == g_manager || home) && in_settings()) {
             g_menu.page = CF_PAGE_APPS;
             g_cur = -1;
         }
+#else
+        (void)home;
 #endif
+        if (g_after >= 0) { /* chosen in the boxes: its rows, here */
+            g_cur = g_after;
+            g_menu.page = CF_PAGE_MODULE;
+            cf_mod_event(g_cur, CF_MOD_EV_OPENED, 0, 0);
+            shown_rows = 1;
+        }
+        if (shown_rows || s == g_manager || home) g_rows_from_home = shown_rows;
+        g_after = -1;
         rlog("focus", "return from module page");
     } else {
         g_menu.page = CF_PAGE_APPS;
         g_cur = -1;
+        g_rows_from_home = 0;
     }
     if (!pending_id[0] && !g_logs_wait) read_status();
     if (g_auto_blocked && !g_msg[0])
@@ -1434,10 +1617,10 @@ static CicFwStatus rt_open(void *context)
     scan();
 #ifdef CF_ROUTES
     open_direct_route();
-    if (fresh && in_settings())
+    if ((fresh || (again && !shown_rows)) && in_settings())
         cf_hmi_post(enter_manager, 0);
 #else
-    (void)fresh;
+    (void)fresh; (void)again; (void)shown_rows;
 #endif
     render();
     rt_unlock();
@@ -1596,6 +1779,10 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
                 g_menu.page = CF_PAGE_APPS;
                 g_cur = -1;
                 scan();
+#ifdef CF_ROUTES
+                if (g_rows_from_home && in_settings()) cf_hmi_post(enter_manager, 0);
+#endif
+                g_rows_from_home = 0;
             }
         }
         render();

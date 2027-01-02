@@ -28,7 +28,12 @@ void cf_app_set_env(const CfAppEnv *env);
 /* HMI thread. State of the app in that slot: */
 #define CF_APP_RUNNING 1u
 #define CF_APP_CRASHED 2u /* it has failed at least once since it was loaded */
+#define CF_APP_ANSWERS 4u /* it has started */
 unsigned cf_app_state(int slot);
+
+/* HMI thread. The user chose the app in the boxes of CFW. 1 = it has a screen and no rows: enter it now. 0 = it was asked
+ * to show its screen and will do so itself. -1 = it runs and has no screen: only rows for the BMW list. */
+int cf_app_show(int slot);
 
 /* HMI thread. 1: the apps loaded from now on are started by CFW, not by the user. */
 void cf_app_at_boot(int on);

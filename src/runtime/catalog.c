@@ -151,7 +151,7 @@ int cf_usb_state(const CfEntry *usb, const CfEntry *installed, int ninstalled,
     int i;
     if (usb->err != CF_INI_OK)
         return CF_USB_INVALID;
-    if (usb->p.min_framework > framework_abi)
+    if (!cf_fw_enough(usb->p.min_framework, framework_abi))
         return CF_USB_NEEDS_FW;
     i = cf_find(installed, ninstalled, usb->p.id);
     if (i < 0)

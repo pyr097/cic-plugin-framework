@@ -10,7 +10,7 @@ void cf_requests_stop(void)
 void cf_request_leave(int slot)
 {
     pthread_mutex_lock(&mx);
-    if (live && slot>=0 && slot<8) leaves|=1u<<(unsigned)slot;
+    if (live && slot>=0 && slot<16) leaves|=1u<<(unsigned)slot;
     pthread_mutex_unlock(&mx);
 }
 unsigned cf_requests_take(void)
@@ -22,7 +22,7 @@ unsigned cf_requests_take(void)
 void cf_request_turn(int slot)
 {
     pthread_mutex_lock(&mx);
-    if (live && slot>=0 && slot<8) turns|=1u<<(unsigned)slot;
+    if (live && slot>=0 && slot<16) turns|=1u<<(unsigned)slot;
     pthread_mutex_unlock(&mx);
 }
 unsigned cf_turns_take(void)

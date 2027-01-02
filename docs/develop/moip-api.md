@@ -57,6 +57,7 @@ cicfw_diagc_close(&c);
 | Dynamic blocks | `21 F0..FF` and `22 F2xx/F3xx` are read only for the client that defined the block last; any other gets NRC `31` without a request to the car |
 | Never shared | tester present, clear, and a lone read of a dynamic block. A clear empties the stored answers |
 | Allowlist | the same, checked by the client and again by the service |
+| Service functions | `cicfw_diagc_service`: one write of the [list](#service-functions), sent once |
 | Own session | an app that needs one calls `cicfw_diagc_hold` first: `cfwdiagd` closes its session and opens none until the app calls `cicfw_diagc_close`, or for 120 s at most. Meanwhile the others get `CICFW_DIAGC_OPEN` + 3. Since 0.12.7 Release 4 |
 | Clients | up to 12 connections |
 
@@ -232,7 +233,22 @@ for (;;) {
 | `2C F0` | `04` clears the block, then `{02 position size id16 01}` defines it | KWP dynamic block in ECU RAM, read with `21 F0` |
 | `2C 01` / `2C 03` | on `F2xx` / `F3xx` only | UDS dynamic DID in ECU RAM: `03` clear (4 bytes), `01` define by DID (multiples of 4 after the header). Used by BMW `STATUS_BLOCK` jobs |
 
-Everything else is refused, notably `10`, `11`, `27`, `2E`, `2F`, `30`, `31`, `34` to `37`, `3B` and `85`.
+Everything else is refused, notably `10`, `11`, `27`, `2E`, `2F`, `30`, `31`, `34` to `37`, `3B` and `85`, except for the service functions below.
+
+### Service functions
+
+`cicfw_diag_service_allowed(target, req, size)` knows a fixed list of writes, each for its own control unit and with its exact bytes. They go through
+`cicfw_diagc_service` (isolated apps: `cfw_car_service`) and never through a query. Since 0.12.7 Release 5.
+
+| Control unit | Requests |
+|---|---|
+| Service items (CBS): engine `12`, `13`, transfer case `19`, brakes `29`, instruments `60`, air conditioning `78` | `2E 10 01 01 <item> 64 1F ...`: one item to 100 %, in the form of CBS 1 to 3 (9 bytes) or CBS 4 and 5 (15 bytes). The next date only as month and year |
+| Engine `12` | new battery (`31 30 ...`, `31 01 F0 30 ...`); history memory `31 03`; air flap `31 71 00`; crank wheel `31 96`; boost actuator `2E 5F FC` |
+| Gearbox `18` | `31 A0`, `31 A2`, `31 0F`, `11 01`; `30 61 01 01`, `30 61 01 02`; `30 A0/A1/A2/A3/B2 04` |
+| Transfer case `19` | `31 31`, `31 32`, `31 33`, `3B 11`, `3B 12`; `31 20 F0 xx`, `31 01 F0 xx` with `01`, `03`, `05`, `06` |
+
+The service sends such a request once and never again by itself, shares it with nobody and empties the stored answers afterwards. The app decides when it is safe:
+ask the user, and check that the car stands with the ignition on and the engine off.
 
 **Clear DTC.** `14 FF 00` and `14 FF FF` (KWP, 3 bytes) and `14 FF FF FF` (UDS, 4 bytes) are always accepted: clear all
 groups. Specific groups (`14 12 34 56`) are refused. `cicfw_diag_clear_allowed()` tests that shape alone;
