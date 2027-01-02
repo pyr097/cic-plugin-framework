@@ -1,6 +1,6 @@
 # BMW menu entries
 
-How CFW puts **Settings > CFW** and one entry per app into the BMW menus. For what the user sees, read
+How CFW puts **Settings > CIC Plugins** and one entry per app into the BMW menus. For what the user sees, read
 [using CFW](../user/using-cfw.md).
 
 ## Choosing the section
@@ -34,7 +34,7 @@ Sections (case-sensitive): `Multimedia` (default, also for empty or `Apps`), `Ve
 
 ```text
 /mnt/EFS_RO/Hmi/data/ro/Plugins/          (flash)
-  CFW/CFW.so  CFW/CFW.xml  CFW/CFW.manifest     Settings > CFW, and the bootstrap of every entry
+  CFW/CFW.so  CFW/CFW.xml  CFW/CFW.manifest     Settings > CIC Plugins, and the bootstrap of every entry
   R00/R00.manifest                               app entry 0: loads CFW/CFW.so
   ...
   R15/R15.manifest                               app entry 15
@@ -56,7 +56,7 @@ Sections (case-sensitive): `Multimedia` (default, also for empty or `Apps`), `Ve
   that goes away disables it (`PluginApp::deactivate`), and the entry is active again when the XML comes back.
 - **The title and the section are fixed until HmiMain starts again.** HmiMain reads them once per entry and has no way to change
   them later. A removed app leaves a grey row until then.
-- **Up to sixteen entries** (`R00`..`R15`). More apps are still reachable from the BMW list of Settings > CFW (`cicfw-classic` on the USB): Options > Open.
+- **Up to sixteen entries** (`R00`..`R15`). More apps are still reachable from the BMW list of Settings > CIC Plugins (`cicfw-classic` on the USB): Options > Open.
 
 ## How entries are generated
 

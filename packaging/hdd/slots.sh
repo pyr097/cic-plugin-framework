@@ -99,7 +99,7 @@ add_slot() {
   case "$KEEP" in *" $S=$PID "*) R=$S; break;; esac
  done
  [ -n "$R" ] || free_entry
- if [ -z "$R" ]; then echo "SLOT_LIMIT $PID (max $NSLOT entries; open it from Settings > CFW)"; return 0; fi
+ if [ -z "$R" ]; then echo "SLOT_LIMIT $PID (max $NSLOT entries; open it from Settings > CIC Plugins)"; return 0; fi
  NSLOT=$((NSLOT + 1))
  SEEN="$SEEN$PID "
  mkdir "$WANT/$R" &&

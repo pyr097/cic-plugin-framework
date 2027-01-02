@@ -100,13 +100,13 @@ native module displays its rows. It does not invoke the first row's action.
 | Entry | What the driver sees | How to leave |
 |---|---|---|
 | Dedicated BMW entry (R00–R15), installed native module, CFW 0.8.11+ | The module list on focus and after installation completes on this entry | Physical iDrive BACK |
-| BMW list of Settings > CFW (`cicfw-classic` on the USB): Options > Open | The module list with a runtime exit unless the module supplies navigation | Select the runtime exit to return to CFW |
+| BMW list of Settings > CIC Plugins (`cicfw-classic` on the USB): Options > Open | The module list with a runtime exit unless the module supplies navigation | Select the runtime exit to return to CFW |
 | Dedicated entry, missing module | Install if the matching USB package is available, otherwise a settings hint | iDrive BACK |
 | Dedicated entry, executable plugin | Open, requiring an explicit selection | iDrive BACK |
 
 A module that cannot load may still show Open for retry. A higher required
 framework ABI blocks launch. An already loaded library from a different
-version can require a CIC restart. Keep setup and recovery in Settings > CFW.
+version can require a CIC restart. Keep setup and recovery in Settings > CIC Plugins.
 
 ### Handling Back in a native list
 

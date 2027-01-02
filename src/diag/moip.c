@@ -61,6 +61,8 @@ int cicfw_diag_allowed(const unsigned char *r, unsigned n)
     case 0x19:                                /* UDS readDTCInformation */
         return n >= 2 && (r[1] == 0x01 || r[1] == 0x02 || r[1] == 0x04 ||
                           r[1] == 0x06 || r[1] == 0x0a);
+    /* KWP inputOutputControl with 01, "report current state": reads, sets nothing. Double clutch gearbox and oil sensor. */
+    case 0x30: return n == 3 && (r[1] == 0x01 || r[1] == 0x0e) && r[2] == 0x01;
     case 0x3e: return n == 2 && (r[1] == 0x00 || r[1] == 0x80 || r[1] == 0x01 || r[1] == 0x02);
     case 0x2c:
         /* KWP DDE live values: 2C 10 <id16>... -> 6C 10 <data> (read only). */
@@ -106,6 +108,9 @@ static const struct { Byte ecu, size, bytes[10]; } service_list[] = {
     {0x12, 3, {0x31, 0x71, 0x00}},
     {0x12, 2, {0x31, 0x96}},
     {0x12, 3, {0x2e, 0x5f, 0xfc}},
+    /* Petrol engine: what the mixture control has learned, one bit of the list of adaptations, UDS and KWP. */
+    {0x12, 7, {0x31, 0x01, 0xf0, 0x30, 0x40, 0x00, 0x00}},
+    {0x12, 5, {0x31, 0x30, 0x40, 0x00, 0x00}},
     /* Gearbox GS19: shift, pulse and all learned values; restart. */
     {0x18, 2, {0x31, 0xa0}},
     {0x18, 2, {0x31, 0xa2}},
@@ -120,6 +125,10 @@ static const struct { Byte ecu, size, bytes[10]; } service_list[] = {
     {0x18, 3, {0x30, 0xa2, 0x04}},
     {0x18, 3, {0x30, 0xa3, 0x04}},
     {0x18, 3, {0x30, 0xb2, 0x04}},
+    /* Eight gears: all learned values, fill times, fill pressures. */
+    {0x18, 4, {0x2e, 0x41, 0x50, 0x00}},
+    {0x18, 4, {0x2e, 0x41, 0x51, 0x00}},
+    {0x18, 4, {0x2e, 0x41, 0x52, 0x00}},
     /* Transfer case: wear counters since the oil change, calibration, wear counters of its life, class and delivery state. */
     {0x19, 2, {0x31, 0x31}},
     {0x19, 2, {0x31, 0x32}},

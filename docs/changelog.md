@@ -12,8 +12,15 @@ Changes since 0.12.7 Release 5.
   closed, and its entry opened only when pressed again. CFW now waits 20 seconds, and the app reports before each long step of a picture.
 - An app that has to leave the screen, for example for the camera, still gets 8 seconds and no more.
 - By [tdottlaps](https://github.com/tdottlaps/cic-plugin-framework), adapted.
+- **CFW is called CIC Plugins in the BMW menu**: `Settings > CIC Plugins`. Only the name of the entry changed; the CIC shows it after the restart of the
+  installation. CFW keeps its name everywhere else.
+- **The box Performance has a name in each language**, as the other boxes have: *Prestazioni* in Italian, *Leistung* in German.
+- **More service functions** for apps: reset what a gearbox with eight gears has learned (everything, fill times only, fill pressures only), and the learned
+  mixture of a petrol engine. As before, `cfwdiagd` lets only these exact requests through, each to its own control unit, and sends them once.
+- **Two more reads**: the state of a double clutch gearbox, and the oil sensor of older petrol engines. They only report a state and set nothing.
+- **`min_framework=102`** asks for these two points. The list is in the [MOIP API](develop/moip-api.md#service-functions).
 
-**Unchanged:** everything else. Apps need no changes.
+**Needs this release:** Performance, Diagnostics and Service 0.9.7 Release 12. **Unchanged:** everything else. Older apps need no changes.
 
 ## 0.12.7 Release 5
 

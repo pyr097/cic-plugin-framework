@@ -122,6 +122,8 @@ static void press(const CfwApp *a, unsigned key)
 
 int main(int argc, char **argv)
 {
+    static const char *const performance[] = {"Performance", "Prestaciones", "Leistung", "Performances", "Prestazioni",
+                                              "Prestaties", "Desempenho", "Osiągi", "Показатели"};
     static lv_disp_draw_buf_t buffer;
     static lv_disp_drv_t driver;
     const CfwApp *a = cf_manager_query();
@@ -145,10 +147,10 @@ int main(int argc, char **argv)
             const unsigned all = MONITOR | TOOLS;
             /* Only what is there has a box. Without plugins: Plugins and Settings. */
             list(0, lang, 0); shot("home-empty", lang);
-            assert(!shows(lv_scr_act(), "Performance") && !shows(lv_scr_act(), "xDrive"));
+            assert(!shows(lv_scr_act(), performance[lang - 1]) && !shows(lv_scr_act(), "xDrive"));
             list(0, lang, MONITOR); shot("home-one", lang);
             list(0, lang, all); shot("home", lang);
-            assert(shows(lv_scr_act(), "Performance") && !shows(lv_scr_act(), "xDrive"));
+            assert(shows(lv_scr_act(), performance[lang - 1]) && !shows(lv_scr_act(), "xDrive"));
             list(0, lang, all | XDRIVE | OTHER); shot("home-xdrive", lang);
             assert(shows(lv_scr_act(), "xDrive") && !shows(lv_scr_act(), "Trip Log"));
             /* A press opens; the window goes when the app has come over it, or tells that it did not. */

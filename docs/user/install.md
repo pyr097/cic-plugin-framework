@@ -25,7 +25,7 @@ stick, puts CFW and the apps you choose on it, and makes the uninstall stick too
 
 3. With the CIC already started, insert the stick. A progress screen appears.
 4. If something changed the CIC reboots by itself. If everything was already up to date it does not.
-5. Open **Settings > CFW**.
+5. Open **Settings > CIC Plugins**.
 
 The installer writes its report to `CFWINSTALL.TXT` on the stick. If an app could not be installed, the progress screen ends with
 `APP FAILED - SEE CFWINSTALL.TXT`. It never touches Android Auto or other BMW plugins.
@@ -48,7 +48,7 @@ The installer writes its report to `CFWINSTALL.TXT` on the stick. If an app coul
 ### App updates
 
 The installer installs the apps on the stick that are not in the CIC and updates the ones with a higher version on the stick. That
-includes an app you once removed: to keep it away, take its folder off the stick. Go back to an older version in **Settings > CFW**. `CFWINSTALL.TXT` reports one line per app folder on the stick:
+includes an app you once removed: to keep it away, take its folder off the stick. Go back to an older version in **Settings > CIC Plugins**. `CFWINSTALL.TXT` reports one line per app folder on the stick:
 
 | Line | Meaning |
 |---|---|
@@ -82,7 +82,7 @@ If you install another plugin after CFW, insert the CFW stick again so that the 
 
 ## Uninstalling
 
-To remove one app: **Settings > CFW**, choose the app in the **Installed** tab, then press **Remove** twice.
+To remove one app: **Settings > CIC Plugins**, choose the app in the **Installed** tab, then press **Remove** twice.
 
 To remove CFW:
 
@@ -104,12 +104,12 @@ with the same name works too for the two uninstall files.
 | `CFW/uninstall` + `CFW/uninstall_apps` | remove CFW and the whole `/mnt/hbdebug/cicfw/` folder, including apps, data and logs. The uninstaller ZIP has both files |
 | `CFW/connector.txt` with a number | connector id of CFW, also if another plugin has it; the app entries take the sixteen next ones. `0` leaves the choice to HmiMain |
 | `CFW/clean_space` (empty) | delete leftovers of earlier USB scripts from the HDD: the folders `CicCmd*`, `CicRecover*` and `CicMenuDemo*` in `/mnt/hbdebug` |
-| `cicfw-classic` (empty, at the root) | Settings > CFW shows the BMW list instead of the boxes while the stick is inserted |
+| `cicfw-classic` (empty, at the root) | Settings > CIC Plugins shows the BMW list instead of the boxes while the stick is inserted |
 | `cicfw-noautostart` (empty, at the root) | apps with autostart do not start while the stick is inserted |
 
 ## Logs
 
-CFW logs to `/mnt/hbdebug/cicfw/logs/` when **Settings > CFW > Logging** is on:
+CFW logs to `/mnt/hbdebug/cicfw/logs/` when **Settings > CIC Plugins > Logging** is on:
 
 - `framework.log` for CFW itself,
 - `<app id>/plugin.log` for each app (including the output of its processes).
@@ -131,8 +131,8 @@ happens. Archive `CFWLOGS/` before the next export, which reuses the same names.
 | `EFS_FULL_NO_CHANGE`, `BACKUP_FAILED_NO_CHANGE`, `REMOUNT_RW_FAIL_NO_CHANGE` | flash was not touched; the HDD part may already be updated |
 | `CIC DISK FULL` on the screen, `HDD_FULL_NO_CHANGE` | the hard disk partition for plugins is full. Nothing was changed. The report lists the size of each folder: old logs are the usual reason |
 | `PLUGIN_WRITE_FAILED` | check the three flash files together; the previous ones are in `CFWBACKUP/` |
-| `EFS_FULL_NO_SLOTS` | not enough flash for app entries; apps still open from the [BMW list](using-cfw.md#settings--cfw) of Settings > CFW |
-| `SLOT_LIMIT` | more than sixteen apps; the rest open from the [BMW list](using-cfw.md#settings--cfw) of Settings > CFW |
+| `EFS_FULL_NO_SLOTS` | not enough flash for app entries; apps still open from the [BMW list](using-cfw.md#settings--cic-plugins) of Settings > CIC Plugins |
+| `SLOT_LIMIT` | more than sixteen apps; the rest open from the [BMW list](using-cfw.md#settings--cic-plugins) of Settings > CIC Plugins |
 | Incomplete log export (`LOG_COPY_FAIL`) | keep the originals on the CIC and export again |
 
 ## Going back to a previous version

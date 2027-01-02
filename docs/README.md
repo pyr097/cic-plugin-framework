@@ -5,7 +5,7 @@
 | Document | What you find |
 |---|---|
 | [Installing CFW](user/install.md) | requirements, USB installer, logs, uninstall, troubleshooting, going back |
-| [Using CFW](user/using-cfw.md) | Settings > CFW, installing apps, app entries, autostart, messages |
+| [Using CFW](user/using-cfw.md) | Settings > CIC Plugins, installing apps, app entries, autostart, messages |
 
 ## Write apps
 

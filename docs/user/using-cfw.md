@@ -4,12 +4,12 @@ CFW adds one entry to the CIC settings and one entry per installed app in the BM
 
 | Entry | Where | What it shows |
 |---|---|---|
-| **CFW** | Settings | the boxes of its apps, and everything about CFW: install and manage apps, language, logs, restart |
+| **CIC Plugins** | Settings | the boxes of its apps, and everything about CFW: install and manage apps, language, logs, restart |
 | **One per app** (up to sixteen) | the section the app asks for: Multimedia, Vehicle information, Navigation, Radio, Phone, ... | the app itself |
 
-## Settings > CFW
+## Settings > CIC Plugins
 
-Choosing **CFW** opens its own screen with [boxes](#the-boxes). BACK from it shows the short CFW menu below, and BACK
+Choosing **CIC Plugins** opens the screen of CFW with [boxes](#the-boxes). BACK from it shows the short CFW menu below, and BACK
 again returns to the CIC settings. With a file `cicfw-classic` on the USB stick, this menu opens instead of the boxes:
 
 | Screen | Rows | On press |
@@ -67,7 +67,7 @@ A stick with CFW and apps needs no menu: the [USB installer](install.md#app-upda
 
 1. Copy the app folder to `plugins/<id>/` on a USB stick (an app release ZIP already has this layout; it can share the stick with
    the CFW package).
-2. Insert the stick and open **Settings > CFW**.
+2. Insert the stick and open **Settings > CIC Plugins**.
 3. Open **Plugins**, choose the app and press **Install** (BMW list: select `+ Name`). A window with a moving bar stays until it finishes and then says if it worked; press **OK** (BMW list: `Working...`).
 4. The app appears in its BMW section a few seconds later. The CIC does not restart.
 

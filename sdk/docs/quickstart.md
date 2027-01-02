@@ -29,7 +29,7 @@ python SDK/cfw.py package --project PROJECT
 ```
 
 Edit `app.c` and `plugin.ini` in the project. The result is `dist/demo.zip`: extract it at the root of the CFW stick and install it
-from **Settings > CFW**. The full guide is [Isolated apps](apps.md).
+from **Settings > CIC Plugins**. The full guide is [Isolated apps](apps.md).
 
 The rest of this page is about the graphical module.
 

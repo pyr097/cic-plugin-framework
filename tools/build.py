@@ -299,8 +299,8 @@ def stage_usb(pkg, cfwtool):
         'Insert it once the CIC has started. Report: CFWINSTALL.TXT. It restarts only if something changes.\r\n'
         'Uninstall: extract CFW-Uninstaller-' + version() + '.zip to an empty stick and insert it (apps are removed too).\r\n'
         'Free space in /mnt/hbdebug: create an empty file CFW/clean_space (deletes leftover CicCmd* files).\r\n'
-        'Apps: plugins/ folder. New ones are installed and older ones are updated automatically. Manage them in Settings > CFW.\r\n'
-        'Language of CFW: Settings > CFW > Language (Auto follows the CIC).\r\n'
+        'Apps: plugins/ folder. New ones are installed and older ones are updated automatically. Manage them in Settings > CIC Plugins.\r\n'
+        'Language of CFW: Settings > CIC Plugins > Language (Auto follows the CIC).\r\n'
         'Old BMW list manager: create an empty file cicfw-classic in the root of the USB stick.\r\n'
         'Only installed apps get a BMW menu entry (menu=, max. 16).\r\n'
         'Wait for the operation to finish, then restart the CIC to apply the changes.\r\n'
@@ -485,7 +485,8 @@ def main():
     flash.mkdir(parents=True)
     hdd.mkdir(parents=True)
     shutil.copyfile(cf_so, flash / 'CFW.so')
-    (flash / 'CFW.xml').write_bytes(descriptor('Settings', 'CFW'))
+    # Only the title in the BMW menu: the manifest and everything else is called CFW.
+    (flash / 'CFW.xml').write_bytes(descriptor('Settings', 'CIC Plugins'))
     shutil.copyfile(ROOT / 'packaging/flash/CFW.manifest', flash / 'CFW.manifest')
     slots = pkg / 'slots'
     slots.mkdir()

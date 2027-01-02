@@ -6,7 +6,7 @@
 **Run your own apps on the original BMW CIC HIGH screen.** Install them from a USB stick, open them from the BMW menus and
 drive them with the iDrive controller. No phone, no laptop, no server.
 
-CFW adds **Settings > CFW** to the CIC (QNX 6.3, SH4). Each app gets its own entry in the BMW menu it chooses, such as Vehicle
+CFW adds **Settings > CIC Plugins** to the CIC (QNX 6.3, SH4). Each app gets its own entry in the BMW menu it chooses, such as Vehicle
 information or Multimedia. Apps can draw native BMW screens, use their own graphics, start with the car and read the car's
 control units.
 
@@ -30,7 +30,7 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 
 **Functions**
 
-- **Settings > CFW** opens the boxes straight away. BACK from them shows the CFW menu, and BACK again returns to the settings.
+- **Settings > CIC Plugins** opens the boxes straight away. BACK from them shows the CFW menu, and BACK again returns to the settings.
 - **Plugins** has every installed app and the new ones on the stick, with Open, Update, Install, Turn off, Autostart and Remove.
 - **Plugins in the BMW menus** can be switched off: then the apps open from CFW only.
 - Removing an app and restarting the CIC ask for a second press.
@@ -45,10 +45,11 @@ This is a **fork of [josemalm32/cic-plugin-framework](https://github.com/josemal
 - **A window while the manager works** on installing, updating, removing or copying logs, which says at the end if it worked.
 - The USB installer checks the free space on the hard disk of the CIC first, and changes nothing when it is full.
 - **Service functions**: an app may reset service items, register a battery and reset learned values. CFW knows the exact requests and refuses every other write.
+- **An app that is slow while the CIC starts stays open**: CFW waits up to 20 seconds for a picture instead of closing it after 8.
 - The USB installer is in English only.
 
 The version number is that of the original. Apps made for CFW 0.12.0 need no changes. [Performance](https://github.com/pyr097/cic-live-monitor) (Live Monitor until now) from 0.9.7 Release 11 on, with
-Diagnostics and Service, needs **this** CFW: the original one does not have what they use and refuses them. This version is tested on a PC and in a car: a **BMW E92 330d from 2010** (N57)
+Diagnostics and Service, needs **this** CFW: the original one does not have what they use and refuses them. 0.9.7 Release 12 needs **0.12.7 Release 6** or later. This version is tested on a PC and in a car: a **BMW E92 330d from 2010** (N57)
 with CIC HIGH. Compatibility with other cars and CIC versions comes from the
 original project.
 
@@ -64,7 +65,7 @@ original project.
 
 ## The screen of CFW
 
-Open **Settings > CFW**: the boxes open. An app has its box as soon as it is installed. Without any app there are only two:
+Open **Settings > CIC Plugins**: the boxes open. An app has its box as soon as it is installed. Without any app there are only two:
 
 | With Performance and xDrive installed | Without any plugin |
 | --- | --- |
@@ -111,7 +112,7 @@ in. Use it too if the full screen does not open.
 | ![Settings in Portuguese](docs/images/manager-portuguese.png) | ![Installed apps in Dutch](docs/images/manager-dutch.png) |
 
 Each press on **Settings > Language** changes to the next one: Auto, English, Spanish, German, French, Italian,
-Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Settings > CFW**. The choice is remembered.
+Dutch, Portuguese, Polish, Russian. The same row is in the BMW list of **Settings > CIC Plugins**. The choice is remembered.
 
 - It changes the texts of CFW only. Each app has its own language: Performance, for example, has the same setting.
 - On the screen of CFW, Spanish, German, French and Italian are written without accents. Dutch, Portuguese, Polish and Russian
@@ -158,7 +159,7 @@ version. Nothing to extract, and nothing to install on the PC.
    **More info > Run anyway**: the app is not signed.
 2. Choose **CFW + Plugins** and turn **Live Monitor** and **xDrive** on or off. CFW is always included.
 3. Insert a USB stick, tick the red box and press **Erase and make stick**. **Everything on the stick is erased.**
-4. With the CIC fully started, insert the stick and leave it in until the CIC restarts by itself. Then open **Settings > CFW**.
+4. With the CIC fully started, insert the stick and leave it in until the CIC restarts by itself. Then open **Settings > CIC Plugins**.
 
 To remove CFW, make a stick in the **Uninstall** tab of the app. You choose whether the apps and their data go too.
 
@@ -167,7 +168,7 @@ To remove CFW, make a stick in the **Uninstall** tab of the app. You choose whet
 1. Extract `CFW-<version>-usb.zip` of the [latest release](https://github.com/pyr097/cic-plugin-framework/releases/latest) at the root of a FAT32 stick.
 2. Insert it with the CIC running. The CIC reboots when done.
 3. The apps on the stick are installed too. Each one appears in its BMW section, for example **Vehicle information**.
-   Add, update or remove apps later in **Settings > CFW**.
+   Add, update or remove apps later in **Settings > CIC Plugins**.
 
 Updating from CFW 0.12.x, original or fork, works the same way. Keep the USB stick of the version you have now: inserting it puts
 that version back.

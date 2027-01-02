@@ -1,7 +1,7 @@
 # Writing a plugin
 
 A plugin is a folder with a `plugin.ini` and either an executable or a native library. It lives on a USB
-stick under `plugins/<id>/` and is installed from **Settings > CFW** onto the HDD.
+stick under `plugins/<id>/` and is installed from **Settings > CIC Plugins** onto the HDD.
 
 ## Design rules
 
@@ -47,7 +47,7 @@ paths, `..` and duplicates are rejected.
   runtime's ABI the plugin is not offered from the USB, and when already installed it shows
   `Name (requiere CFW N)`, is not opened or autostarted, and the label asks to update CFW.
 - From `101` on the number means what this fork adds to the original: `min_framework=101` needs 0.12.7 Release 5 or later of the fork
-  (`with=`, `data=`, `cfw_car_service`). The original CFW refuses such an app.
+  (`with=`, `data=`, `cfw_car_service`), `102` needs Release 6 (more reads and service functions). The original CFW refuses such an app.
 - Raise the framework ABI only for compatible additions. Updating CFW with the installer never touches `apps/`.
 - An incompatible change to the native contract needs a new `CICFW_MODULE_ABI_MAJOR`: old natives stay in the list
   and say `requiere actualizar la app` when opened. `exec` plugins do not depend on that ABI.
@@ -150,7 +150,7 @@ time (`pkg.lock`).
 
 ## Menu rows
 
-The rows of Settings > CFW and of each app entry are described in [using CFW](../user/using-cfw.md). While `pkg.sh` works, Manage
+The rows of Settings > CIC Plugins and of each app entry are described in [using CFW](../user/using-cfw.md). While `pkg.sh` works, Manage
 shows `Working...` and refuses new operations; the runtime polls `pkg.lock` with `PluginApp::post` and repaints when it ends.
 Apps that are invalid or need a newer CFW are not listed. The BMW entry of a new app is created by the package worker after
 installation ([menu entries](menu-entries.md)).

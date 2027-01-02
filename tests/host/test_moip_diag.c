@@ -120,6 +120,17 @@ int main(void)
     /* None of them passes as a reading. */
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x31\x03", 2));
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x30\xa0\x04", 3));
+    /* Report current state, of these two only and never more than that. */
+    CHECK(cicfw_diag_allowed((const unsigned char *)"\x30\x01\x01", 3));
+    CHECK(cicfw_diag_allowed((const unsigned char *)"\x30\x0e\x01", 3));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x30\x01\x07", 3));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x30\x01\x01\x01", 4));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x30\x61\x01", 3));
+    /* Petrol mixture and the gearboxes with eight gears: whole requests, each for its own unit. */
+    CHECK(SERVICE(0x12, "\x31\x01\xf0\x30\x40\x00\x00") && SERVICE(0x12, "\x31\x30\x40\x00\x00"));
+    CHECK(!SERVICE(0x12, "\x31\x01\xf0\x30\xff\x00\x00") && !SERVICE(0x18, "\x31\x30\x40\x00\x00"));
+    CHECK(SERVICE(0x18, "\x2e\x41\x50\x00") && SERVICE(0x18, "\x2e\x41\x51\x00") && SERVICE(0x18, "\x2e\x41\x52\x00"));
+    CHECK(!SERVICE(0x18, "\x2e\x41\x50\x01") && !SERVICE(0x12, "\x2e\x41\x50\x00") && !SERVICE(0x18, "\x2e\x41\x53\x00"));
 
     if (!fails) printf("test_moip_diag OK\n");
     return fails ? 1 : 0;

@@ -47,7 +47,7 @@ enum { HOME, PLUGINS, SETTINGS };
 
 /* The first five without accents, which the fonts of LVGL do not have; the rest is in letters.c. */
 enum {
-    T_DIAGNOSTICS, T_SERVICE, T_PLUGINS, T_SETTINGS, T_BMW_MENU,
+    T_PERFORMANCE, T_DIAGNOSTICS, T_SERVICE, T_PLUGINS, T_SETTINGS, T_BMW_MENU,
     T_TURN, T_PRESS_OPEN, T_PRESS_SELECT, T_PRESS_CHANGE, T_BACK_TO,
     T_OPEN, T_INSTALL, T_UPDATE, T_REMOVE, T_AGAIN, T_VERSION, T_ON_USB, T_NEEDS_FW, T_NEW_ON_USB, T_UPDATE_READY, T_USB_THERE,
     T_NONE, T_LOGGING, T_ON, T_OFF, T_LANGUAGE, T_MENUS, T_RESTART, T_RESTART_APPLY, T_RESTART_AGAIN,
@@ -58,6 +58,8 @@ enum {
     TEXTS
 };
 static const char *const texts[TEXTS][CF_LANGS - 1] = {
+    {"Performance", "Prestaciones", "Leistung", "Performances", "Prestazioni",
+     "Prestaties", "Desempenho", "Osiągi", "Показатели"},
     {"Diagnostics", "Diagnosis", "Diagnose", "Diagnostic", "Diagnosi",
      "Diagnose", "Diagnóstico", "Diagnostyka", "Диагностика"},
     {"Service", "Mantenimiento", "Service", "Entretien", "Manutenzione",
@@ -202,7 +204,7 @@ static const char *const texts[TEXTS][CF_LANGS - 1] = {
 
 /* The boxes of the first screen, as far as the app is there. Any other app opens from its page in Plugins. */
 static const struct { const char *id, *name; int text, icon; } known[] = {
-    {"n57-monitor", "Performance", -1, 0},
+    {"n57-monitor", 0, T_PERFORMANCE, 0},
     {"n57-diagnostics", 0, T_DIAGNOSTICS, 1},
     {"n57-service", 0, T_SERVICE, 2},
     {"cic-xdrive", "xDrive", -1, 3},

@@ -43,7 +43,9 @@ int cf_ini_parse(const char *buf, unsigned len, CfPlugin *out);
 
 /* 1 = this CFW has what min_framework asks for. Up to 99 it is the level of the original CFW (framework_abi); from 101 on,
  * 100 + the level of this fork: an app that needs something only this fork has, which the original then does not open. */
-#define CF_FORK_LEVEL 1u /* 1: cfw_car_service, data=, with= and the boxes of CFW (0.12.7 Release 5) */
+/* 1: cfw_car_service, data=, with= and the boxes of CFW (0.12.7 Release 5). 2: more reads and service functions, see
+ * docs/develop/moip-api.md (Release 6). */
+#define CF_FORK_LEVEL 2u
 int cf_fw_enough(unsigned min_framework, unsigned framework_abi);
 
 /* 1 si s es un id válido. */

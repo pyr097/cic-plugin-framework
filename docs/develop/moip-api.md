@@ -229,11 +229,12 @@ for (;;) {
 | `18` | 2 to 4 bytes | KWP read DTC by status (`18 02 FF FF`) |
 | `19` | `19 01/02/04/06/0A ...` | UDS read DTC information |
 | `3E` | `3E 00/80/01/02` | tester present |
+| `30` | `30 01 01`, `30 0E 01` | KWP input/output control, *report current state* only: double clutch gearbox, oil sensor of older petrol engines. Since 0.12.7 Release 6 |
 | `2C 10` | `2C 10 <id16>` up to 16 ids | KWP DDE live values, answered `6C 10 <data>` |
 | `2C F0` | `04` clears the block, then `{02 position size id16 01}` defines it | KWP dynamic block in ECU RAM, read with `21 F0` |
 | `2C 01` / `2C 03` | on `F2xx` / `F3xx` only | UDS dynamic DID in ECU RAM: `03` clear (4 bytes), `01` define by DID (multiples of 4 after the header). Used by BMW `STATUS_BLOCK` jobs |
 
-Everything else is refused, notably `10`, `11`, `27`, `2E`, `2F`, `30`, `31`, `34` to `37`, `3B` and `85`, except for the service functions below.
+Everything else is refused, notably `10`, `11`, `27`, `2E`, `2F`, `30`, `31`, `34` to `37`, `3B` and `85`, except for the service functions below (`30` also as in the table).
 
 ### Service functions
 
@@ -243,9 +244,11 @@ Everything else is refused, notably `10`, `11`, `27`, `2E`, `2F`, `30`, `31`, `3
 | Control unit | Requests |
 |---|---|
 | Service items (CBS): engine `12`, `13`, transfer case `19`, brakes `29`, instruments `60`, air conditioning `78` | `2E 10 01 01 <item> 64 1F ...`: one item to 100 %, in the form of CBS 1 to 3 (9 bytes) or CBS 4 and 5 (15 bytes). The next date only as month and year |
-| Engine `12` | new battery (`31 30 ...`, `31 01 F0 30 ...`); history memory `31 03`; air flap `31 71 00`; crank wheel `31 96`; boost actuator `2E 5F FC` |
-| Gearbox `18` | `31 A0`, `31 A2`, `31 0F`, `11 01`; `30 61 01 01`, `30 61 01 02`; `30 A0/A1/A2/A3/B2 04` |
+| Engine `12` | new battery (`31 30 ...`, `31 01 F0 30 ...`); history memory `31 03`; air flap `31 71 00`; crank wheel `31 96`; boost actuator `2E 5F FC`; learned mixture of a petrol engine `31 01 F0 30 40 00 00`, `31 30 40 00 00`\* |
+| Gearbox `18` | `31 A0`, `31 A2`, `31 0F`, `11 01`; `30 61 01 01`, `30 61 01 02`; `30 A0/A1/A2/A3/B2 04`; eight gears: `2E 41 50/51/52 00`\* |
 | Transfer case `19` | `31 31`, `31 32`, `31 33`, `3B 11`, `3B 12`; `31 20 F0 xx`, `31 01 F0 xx` with `01`, `03`, `05`, `06` |
+
+\* Since 0.12.7 Release 6 (`min_framework=102`).
 
 The service sends such a request once and never again by itself, shares it with nobody and empties the stored answers afterwards. The app decides when it is safe:
 ask the user, and check that the car stands with the ignition on and the engine off.
